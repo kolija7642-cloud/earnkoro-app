@@ -1,0 +1,291 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated EarnKoro user account, balances, coins, streak, referral stats, and daily task counters.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 15, "pattern": "^(|01[3-9][0-9]{8})$" },
+        "city": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "referralCode": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9]+$" },
+        "referredBy": { "type": "string", "minLength": 0, "maxLength": 16 },
+        "pointsBalance": { "type": "number" },
+        "pendingTaka": { "type": "number" },
+        "availableTaka": { "type": "number" },
+        "totalWithdrawnTaka": { "type": "number" },
+        "withdrawCount": { "type": "number" },
+        "coinsBalance": { "type": "number" },
+        "hostEarningsCoins": { "type": "number" },
+        "singerEarningsCoins": { "type": "number" },
+        "referralCount": { "type": "number" },
+        "referralEarningsTaka": { "type": "number" },
+        "streakDays": { "type": "number" },
+        "lastCheckInDate": { "type": "string", "minLength": 0, "maxLength": 10 },
+        "dailyDate": { "type": "string", "minLength": 0, "maxLength": 10 },
+        "boroSurveyCount": { "type": "number" },
+        "chotoSurveyCount": { "type": "number" },
+        "quizSpinCount": { "type": "number" },
+        "gamePlayCount": { "type": "number" },
+        "videoWatchCount": { "type": "number" },
+        "deviceBound": { "type": "boolean" },
+        "deviceId": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "phone",
+        "city",
+        "referralCode",
+        "referredBy",
+        "pointsBalance",
+        "pendingTaka",
+        "availableTaka",
+        "totalWithdrawnTaka",
+        "withdrawCount",
+        "referralCount",
+        "referralEarningsTaka",
+        "streakDays",
+        "lastCheckInDate",
+        "dailyDate",
+        "boroSurveyCount",
+        "chotoSurveyCount",
+        "quizSpinCount",
+        "gamePlayCount",
+        "videoWatchCount",
+        "deviceBound",
+        "deviceId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public PII-free ranking record for the EarnKoro monthly Top 10 leaderboard.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "totalPoints": { "type": "number" },
+        "totalEarnedTaka": { "type": "number" },
+        "referralCount": { "type": "number" },
+        "streakDays": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "city", "totalPoints", "totalEarnedTaka", "referralCount", "streakDays", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Immutable earning, coin purchase, gift, referral, and withdrawal ledger entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["earn", "checkin", "referral", "video", "withdraw", "bonus", "coin_buy", "gift"] },
+        "taskKey": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "pointsDelta": { "type": "number" },
+        "takaDelta": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "available", "scheduled", "paid"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "type", "taskKey", "title", "pointsDelta", "takaDelta", "status", "createdAt"]
+    },
+    "WithdrawalRequest": {
+      "title": "WithdrawalRequest",
+      "description": "User bKash or Nagad withdrawal request scheduled for the 10th of next month.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "method": { "type": "string", "enum": ["bKash", "Nagad"] },
+        "accountNumber": { "type": "string", "minLength": 11, "maxLength": 11, "pattern": "^01[3-9][0-9]{8}$" },
+        "amountTaka": { "type": "number" },
+        "payoutDateLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["pending", "scheduled", "paid", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "method", "accountNumber", "amountTaka", "payoutDateLabel", "status", "createdAt"]
+    },
+    "CreatorVideo": {
+      "title": "CreatorVideo",
+      "description": "Public short video metadata for TikTok-style pay-per-view feed (no view = 0 Taka).",
+      "type": "object",
+      "properties": {
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "caption": { "type": "string", "minLength": 0, "maxLength": 280 },
+        "themeIndex": { "type": "number" },
+        "views": { "type": "number" },
+        "likes": { "type": "number" },
+        "shares": { "type": "number" },
+        "estimatedPayTaka": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorId", "creatorName", "title", "category", "caption", "themeIndex", "views", "likes", "estimatedPayTaka", "createdAt"]
+    },
+    "VideoComment": {
+      "title": "VideoComment",
+      "description": "Public comment on a short video in the Home feed.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "text", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Chat message supporting text, compressed image preview, voice note duration metadata, and call logs.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "msgType": { "type": "string", "enum": ["text", "image", "voice", "call_audio", "call_video"] },
+        "text": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "mediaLabel": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "durationSec": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "senderId", "senderName", "msgType", "text", "mediaLabel", "durationSec", "createdAt"]
+    },
+    "ModerationReport": {
+      "title": "ModerationReport",
+      "description": "User block or abuse report entry for safety moderation.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "action": { "type": "string", "enum": ["block", "report"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "targetName", "action", "reason", "createdAt"]
+    },
+    "AddaRoom": {
+      "title": "AddaRoom",
+      "description": "Public-only group Adda room (10-20 capacity, audio/video/text, host consent, kick controls, 30/30/40 gift split).",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "singerName": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "mode": { "type": "string", "enum": ["audio", "video", "mixed"] },
+        "maxParticipants": { "type": "number" },
+        "publicHostConsent": { "type": "boolean" },
+        "noPrivatePaidCall": { "type": "boolean" },
+        "participantNames": { "type": "array" },
+        "kickedNames": { "type": "array" },
+        "totalGiftCoins": { "type": "number" },
+        "hostCoins": { "type": "number" },
+        "singerCoins": { "type": "number" },
+        "ownerCoins": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "hostId",
+        "hostName",
+        "title",
+        "topic",
+        "singerName",
+        "mode",
+        "maxParticipants",
+        "publicHostConsent",
+        "noPrivatePaidCall",
+        "participantNames",
+        "kickedNames",
+        "totalGiftCoins",
+        "hostCoins",
+        "singerCoins",
+        "ownerCoins",
+        "createdAt"
+      ]
+    },
+    "AddaMessage": {
+      "title": "AddaMessage",
+      "description": "Live public chat or gift event inside an Adda Room.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "kind": { "type": "string", "enum": ["message", "gift", "system"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "kind", "text", "createdAt"]
+    },
+    "AddaGift": {
+      "title": "AddaGift",
+      "description": "Gift transaction record enforcing 30% Host / 30% Singer / 40% App Owner split.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "giftType": { "type": "string", "enum": ["Flower", "Love", "Diamond"] },
+        "coins": { "type": "number" },
+        "hostShare": { "type": "number" },
+        "singerShare": { "type": "number" },
+        "ownerShare": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "giftType", "coins", "hostShare", "singerShare", "ownerShare", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile, wallet, and coin balance."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Immutable earning, coin buy, gift, and withdrawal ledger."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public PII-free monthly leaderboard projection."
+    },
+    "/withdrawals/{withdrawalId}": {
+      "schema": { "$ref": "#/entities/WithdrawalRequest" },
+      "description": "Owner-scoped bKash/Nagad withdrawal requests."
+    },
+    "/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/CreatorVideo" },
+      "description": "Public pay-per-view creator short videos."
+    },
+    "/videos/{videoId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/VideoComment" },
+      "description": "Public comments on creator videos."
+    },
+    "/chatMessages/{msgId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "EarnKoro Chat room messages, image shares, voice note metadata, and call records."
+    },
+    "/moderationReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ModerationReport" },
+      "description": "Owner-scoped user block and report safety actions."
+    },
+    "/addaRooms/{roomId}": {
+      "schema": { "$ref": "#/entities/AddaRoom" },
+      "description": "Public-only Adda rooms (10-20 participants, no private paid calls)."
+    },
+    "/addaRooms/{roomId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/AddaMessage" },
+      "description": "Live public chat and gift notices inside an Adda room."
+    },
+    "/addaRooms/{roomId}/gifts/{giftId}": {
+      "schema": { "$ref": "#/entities/AddaGift" },
+      "description": "Immutable gift records with 30/30/40 coin split."
+    }
+  }
+}

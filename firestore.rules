@@ -1,0 +1,531 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() <= 120
+        && data.phone is string && data.phone.size() <= 15 && data.phone.matches('^(|01[3-9][0-9]{8})$')
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 40
+        && data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 16 && data.referralCode.matches('^[A-Z0-9]+$')
+        && data.referredBy is string && data.referredBy.size() <= 16
+        && data.pointsBalance is number && data.pointsBalance >= 0 && data.pointsBalance <= 100000000
+        && data.pendingTaka is number && data.pendingTaka >= 0 && data.pendingTaka <= 10000000
+        && data.availableTaka is number && data.availableTaka >= 0 && data.availableTaka <= 10000000
+        && data.totalWithdrawnTaka is number && data.totalWithdrawnTaka >= 0 && data.totalWithdrawnTaka <= 10000000
+        && data.withdrawCount is number && data.withdrawCount >= 0 && data.withdrawCount <= 10000
+        && data.coinsBalance is number && data.coinsBalance >= 0 && data.coinsBalance <= 10000000
+        && data.hostEarningsCoins is number && data.hostEarningsCoins >= 0 && data.hostEarningsCoins <= 10000000
+        && data.singerEarningsCoins is number && data.singerEarningsCoins >= 0 && data.singerEarningsCoins <= 10000000
+        && data.referralCount is number && data.referralCount >= 0 && data.referralCount <= 100000
+        && data.referralEarningsTaka is number && data.referralEarningsTaka >= 0 && data.referralEarningsTaka <= 10000000
+        && data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 3650
+        && data.lastCheckInDate is string && data.lastCheckInDate.size() <= 10
+        && data.dailyDate is string && data.dailyDate.size() <= 10
+        && data.boroSurveyCount is number && data.boroSurveyCount >= 0 && data.boroSurveyCount <= 10
+        && data.chotoSurveyCount is number && data.chotoSurveyCount >= 0 && data.chotoSurveyCount <= 5
+        && data.quizSpinCount is number && data.quizSpinCount >= 0 && data.quizSpinCount <= 20
+        && data.gamePlayCount is number && data.gamePlayCount >= 0 && data.gamePlayCount <= 100000
+        && data.videoWatchCount is number && data.videoWatchCount >= 0 && data.videoWatchCount <= 100000
+        && data.deviceBound is bool
+        && data.deviceId is string && data.deviceId.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasExactUserProfileKeys(data) {
+      let allowed = [
+        'uid', 'displayName', 'email', 'phone', 'city',
+        'referralCode', 'referredBy',
+        'pointsBalance', 'pendingTaka', 'availableTaka', 'totalWithdrawnTaka', 'withdrawCount',
+        'coinsBalance', 'hostEarningsCoins', 'singerEarningsCoins',
+        'referralCount', 'referralEarningsTaka', 'streakDays', 'lastCheckInDate', 'dailyDate',
+        'boroSurveyCount', 'chotoSurveyCount', 'quizSpinCount',
+        'gamePlayCount', 'videoWatchCount',
+        'deviceBound', 'deviceId', 'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasAll(allowed) && data.keys().hasOnly(allowed);
+    }
+
+    // Validation Blueprint: LeaderboardEntry
+    function isValidLeaderboardEntry(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 40
+        && data.totalPoints is number && data.totalPoints >= 0 && data.totalPoints <= 100000000
+        && data.totalEarnedTaka is number && data.totalEarnedTaka >= 0 && data.totalEarnedTaka <= 10000000
+        && data.referralCount is number && data.referralCount >= 0 && data.referralCount <= 100000
+        && data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 3650
+        && data.updatedAt is timestamp;
+    }
+
+    function hasExactLeaderboardKeys(data) {
+      let allowed = ['uid', 'displayName', 'city', 'totalPoints', 'totalEarnedTaka', 'referralCount', 'streakDays', 'updatedAt'];
+      return data.keys().hasAll(allowed) && data.keys().hasOnly(allowed);
+    }
+
+    // Validation Blueprint: Transaction
+    function isValidTransaction(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.type in ['earn', 'checkin', 'referral', 'video', 'withdraw', 'bonus', 'coin_buy', 'gift']
+        && data.taskKey is string && data.taskKey.size() >= 1 && data.taskKey.size() <= 40
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.pointsDelta is number && data.pointsDelta >= -10000000 && data.pointsDelta <= 10000000
+        && data.takaDelta is number && data.takaDelta >= -1000000 && data.takaDelta <= 1000000
+        && data.status in ['pending', 'available', 'scheduled', 'paid']
+        && data.createdAt is timestamp;
+    }
+
+    function hasExactTransactionKeys(data) {
+      let allowed = ['ownerId', 'type', 'taskKey', 'title', 'pointsDelta', 'takaDelta', 'status', 'createdAt'];
+      return data.keys().hasAll(allowed) && data.keys().hasOnly(allowed);
+    }
+
+    // Validation Blueprint: WithdrawalRequest
+    function isValidWithdrawal(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.method in ['bKash', 'Nagad']
+        && data.accountNumber is string && data.accountNumber.size() == 11 && data.accountNumber.matches('^01[3-9][0-9]{8}$')
+        && data.amountTaka is number && data.amountTaka >= 1000 && data.amountTaka <= 1000000
+        && data.payoutDateLabel is string && data.payoutDateLabel.size() >= 1 && data.payoutDateLabel.size() <= 40
+        && data.status in ['pending', 'scheduled', 'paid', 'rejected']
+        && data.createdAt is timestamp;
+    }
+
+    function hasExactWithdrawalKeys(data) {
+      let allowed = ['userId', 'method', 'accountNumber', 'amountTaka', 'payoutDateLabel', 'status', 'createdAt'];
+      return data.keys().hasAll(allowed) && data.keys().hasOnly(allowed);
+    }
+
+    // Validation Blueprint: CreatorVideo
+    function isValidVideo(data) {
+      return data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128 && data.creatorId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 60
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 30
+        && data.caption is string && data.caption.size() <= 280
+        && data.themeIndex is number && data.themeIndex >= 0 && data.themeIndex <= 3
+        && data.views is number && data.views >= 0 && data.views <= 100000000
+        && data.likes is number && data.likes >= 0 && data.likes <= 100000000
+        && data.shares is number && data.shares >= 0 && data.shares <= 100000000
+        && data.estimatedPayTaka is number && data.estimatedPayTaka >= 0 && data.estimatedPayTaka <= 1000000
+        && data.createdAt is timestamp;
+    }
+
+    function hasExactVideoKeys(data) {
+      let allowed = ['creatorId', 'creatorName', 'title', 'category', 'caption', 'themeIndex', 'views', 'likes', 'shares', 'estimatedPayTaka', 'createdAt'];
+      return data.keys().hasAll(allowed) && data.keys().hasOnly(allowed);
+    }
+
+    // Validation Blueprint: VideoComment
+    function isValidComment(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 && data.authorId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function hasExactCommentKeys(data) {
+      let allowed = ['authorId', 'authorName', 'text', 'createdAt'];
+      return data.keys().hasAll(allowed) && data.keys().hasOnly(allowed);
+    }
+
+    // Validation Blueprint: ChatMessage
+    function isValidChatMessage(data) {
+      return data.roomId is string && data.roomId.size() >= 1 && data.roomId.size() <= 60 && data.roomId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 && data.senderId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60
+        && data.msgType in ['text', 'image', 'voice', 'call_audio', 'call_video']
+        && data.text is string && data.text.size() <= 500
+        && data.mediaLabel is string && data.mediaLabel.size() <= 120
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 7200
+        && data.createdAt is timestamp;
+    }
+
+    function hasExactChatMessageKeys(data) {
+      let allowed = ['roomId', 'senderId', 'senderName', 'msgType', 'text', 'mediaLabel', 'durationSec', 'createdAt'];
+      return data.keys().hasAll(allowed) && data.keys().hasOnly(allowed);
+    }
+
+    // Validation Blueprint: ModerationReport
+    function isValidReport(data) {
+      return data.reporterId is string && data.reporterId.size() >= 1 && data.reporterId.size() <= 128 && data.reporterId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 80
+        && data.action in ['block', 'report']
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    function hasExactReportKeys(data) {
+      let allowed = ['reporterId', 'targetName', 'action', 'reason', 'createdAt'];
+      return data.keys().hasAll(allowed) && data.keys().hasOnly(allowed);
+    }
+
+    // Validation Blueprint: AddaRoom (Public only, 10-20 capacity, no private paid call)
+    function isValidAddaRoom(data) {
+      return data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 && data.hostId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 60
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 80
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 60
+        && data.singerName is string && data.singerName.size() <= 60
+        && data.mode in ['audio', 'video', 'mixed']
+        && data.maxParticipants is number && data.maxParticipants >= 10 && data.maxParticipants <= 20
+        && data.publicHostConsent == true
+        && data.noPrivatePaidCall == true
+        && data.participantNames is list && data.participantNames.size() <= 20
+        && (data.participantNames.size() == 0 || data.participantNames[0] is string)
+        && data.kickedNames is list && data.kickedNames.size() <= 50
+        && (data.kickedNames.size() == 0 || data.kickedNames[0] is string)
+        && data.totalGiftCoins is number && data.totalGiftCoins >= 0 && data.totalGiftCoins <= 100000000
+        && data.hostCoins is number && data.hostCoins >= 0 && data.hostCoins <= 100000000
+        && data.singerCoins is number && data.singerCoins >= 0 && data.singerCoins <= 100000000
+        && data.ownerCoins is number && data.ownerCoins >= 0 && data.ownerCoins <= 100000000
+        && data.createdAt is timestamp;
+    }
+
+    function hasExactAddaRoomKeys(data) {
+      let allowed = [
+        'hostId', 'hostName', 'title', 'topic', 'singerName', 'mode',
+        'maxParticipants', 'publicHostConsent', 'noPrivatePaidCall',
+        'participantNames', 'kickedNames',
+        'totalGiftCoins', 'hostCoins', 'singerCoins', 'ownerCoins',
+        'createdAt'
+      ];
+      return data.keys().hasAll(allowed) && data.keys().hasOnly(allowed);
+    }
+
+    // Validation Blueprint: AddaMessage
+    function isValidAddaMessage(data) {
+      return data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 && data.senderId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60
+        && data.kind in ['message', 'gift', 'system']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    function hasExactAddaMessageKeys(data) {
+      let allowed = ['senderId', 'senderName', 'kind', 'text', 'createdAt'];
+      return data.keys().hasAll(allowed) && data.keys().hasOnly(allowed);
+    }
+
+    // Validation Blueprint: AddaGift (30% Host / 30% Singer / 40% App Owner)
+    function isValidAddaGift(data) {
+      return data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 && data.senderId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60
+        && data.giftType in ['Flower', 'Love', 'Diamond']
+        && data.coins in [10, 50, 200]
+        && data.hostShare == data.coins * 0.3
+        && data.singerShare == data.coins * 0.3
+        && data.ownerShare == data.coins * 0.4
+        && data.createdAt is timestamp;
+    }
+
+    function hasExactAddaGiftKeys(data) {
+      let allowed = ['senderId', 'senderName', 'giftType', 'coins', 'hostShare', 'singerShare', 'ownerShare', 'createdAt'];
+      return data.keys().hasAll(allowed) && data.keys().hasOnly(allowed);
+    }
+
+    // /users/{userId}
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && hasExactUserProfileKeys(incoming())
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().availableTaka == 0
+        && incoming().totalWithdrawnTaka == 0
+        && incoming().withdrawCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().referralCode == existing().referralCode
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update profile/device settings
+          (
+            isValidUserProfile(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'city', 'deviceBound', 'deviceId', 'updatedAt'])
+          )
+          // Action: Record earning / check-in / task / referral / coin balance updates
+          || (
+            isValidUserProfile(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'pointsBalance', 'pendingTaka', 'referralCount', 'referralEarningsTaka',
+              'streakDays', 'lastCheckInDate', 'dailyDate',
+              'boroSurveyCount', 'chotoSurveyCount', 'quizSpinCount',
+              'gamePlayCount', 'videoWatchCount', 'referredBy',
+              'coinsBalance', 'hostEarningsCoins', 'singerEarningsCoins', 'updatedAt'
+            ])
+          )
+          // Action: Submit withdrawal request
+          || (
+            isValidUserProfile(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['availableTaka', 'totalWithdrawnTaka', 'withdrawCount', 'updatedAt'])
+            && incoming().availableTaka < existing().availableTaka
+            && incoming().withdrawCount == existing().withdrawCount + 1
+          )
+        );
+
+      allow delete: if false;
+
+      match /transactions/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(txId)
+          && isOwner(userId)
+          && hasExactTransactionKeys(incoming())
+          && isValidTransaction(incoming())
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update, delete: if false;
+      }
+    }
+
+    // /leaderboard/{userId}
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if true;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && hasExactLeaderboardKeys(incoming())
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'city', 'totalPoints', 'totalEarnedTaka', 'referralCount', 'streakDays', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // /withdrawals/{withdrawalId}
+    match /withdrawals/{withdrawalId} {
+      allow get: if isValidId(withdrawalId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+      allow create: if isValidId(withdrawalId)
+        && isVerifiedUser()
+        && hasExactWithdrawalKeys(incoming())
+        && isValidWithdrawal(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'scheduled'
+        && incoming().createdAt == request.time;
+
+      allow update: if isValidId(withdrawalId)
+        && isVerifiedUser()
+        && isValidWithdrawal(incoming())
+        && existing().userId == request.auth.uid
+        && existing().status in ['pending', 'scheduled']
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['method', 'accountNumber']);
+
+      allow delete: if false;
+    }
+
+    // /videos/{videoId}
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId);
+      allow list: if true;
+
+      allow create: if isValidId(videoId)
+        && isVerifiedUser()
+        && hasExactVideoKeys(incoming())
+        && isValidVideo(incoming())
+        && incoming().creatorId == request.auth.uid
+        && incoming().views == 0
+        && incoming().likes == 0
+        && incoming().shares == 0
+        && incoming().estimatedPayTaka == 0
+        && incoming().createdAt == request.time;
+
+      allow update: if isValidId(videoId)
+        && isVerifiedUser()
+        && isValidVideo(incoming())
+        && incoming().creatorId == existing().creatorId
+        && incoming().createdAt == existing().createdAt
+        && (
+          (
+            existing().creatorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'caption'])
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['views', 'estimatedPayTaka'])
+            && incoming().views == existing().views + 1
+            && incoming().estimatedPayTaka >= existing().estimatedPayTaka
+            && incoming().estimatedPayTaka <= existing().estimatedPayTaka + 1
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['likes'])
+            && incoming().likes == existing().likes + 1
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['shares'])
+            && incoming().shares == existing().shares + 1
+          )
+        );
+
+      allow delete: if isValidId(videoId) && isVerifiedUser() && existing().creatorId == request.auth.uid;
+
+      // /videos/{videoId}/comments/{commentId}
+      match /comments/{commentId} {
+        allow get: if isValidId(videoId) && isValidId(commentId);
+        allow list: if isValidId(videoId);
+        allow create: if isValidId(videoId)
+          && isValidId(commentId)
+          && isVerifiedUser()
+          && hasExactCommentKeys(incoming())
+          && isValidComment(incoming())
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/videos/$(videoId));
+        allow update: if false;
+        allow delete: if isValidId(videoId) && isValidId(commentId) && isVerifiedUser() && existing().authorId == request.auth.uid;
+      }
+    }
+
+    // /chatMessages/{msgId}
+    match /chatMessages/{msgId} {
+      allow get: if isValidId(msgId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(msgId)
+        && isVerifiedUser()
+        && hasExactChatMessageKeys(incoming())
+        && isValidChatMessage(incoming())
+        && incoming().senderId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(msgId) && isVerifiedUser() && existing().senderId == request.auth.uid;
+    }
+
+    // /moderationReports/{reportId}
+    match /moderationReports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && existing().reporterId == request.auth.uid;
+      allow list: if isSignedIn() && existing().reporterId == request.auth.uid;
+      allow create: if isValidId(reportId)
+        && isVerifiedUser()
+        && hasExactReportKeys(incoming())
+        && isValidReport(incoming())
+        && incoming().reporterId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // /addaRooms/{roomId}
+    match /addaRooms/{roomId} {
+      allow get: if isValidId(roomId);
+      allow list: if true;
+
+      allow create: if isValidId(roomId)
+        && isVerifiedUser()
+        && hasExactAddaRoomKeys(incoming())
+        && isValidAddaRoom(incoming())
+        && incoming().hostId == request.auth.uid
+        && incoming().totalGiftCoins == 0
+        && incoming().hostCoins == 0
+        && incoming().singerCoins == 0
+        && incoming().ownerCoins == 0
+        && incoming().createdAt == request.time;
+
+      allow update: if isValidId(roomId)
+        && isVerifiedUser()
+        && isValidAddaRoom(incoming())
+        && incoming().hostId == existing().hostId
+        && incoming().createdAt == existing().createdAt
+        && incoming().publicHostConsent == true
+        && incoming().noPrivatePaidCall == true
+        && (
+          // Action: Join / leave room
+          incoming().diff(existing()).affectedKeys().hasOnly(['participantNames'])
+          // Action: Host moderation (kick bad user or update singer/mode/topic)
+          || (
+            existing().hostId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['participantNames', 'kickedNames', 'singerName', 'mode', 'topic'])
+          )
+          // Action: Send Gift (30/30/40 coin accounting)
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['totalGiftCoins', 'hostCoins', 'singerCoins', 'ownerCoins'])
+            && incoming().totalGiftCoins > existing().totalGiftCoins
+          )
+        );
+
+      allow delete: if isValidId(roomId) && isVerifiedUser() && existing().hostId == request.auth.uid;
+
+      match /messages/{msgId} {
+        allow get: if isValidId(roomId) && isValidId(msgId);
+        allow list: if isValidId(roomId);
+        allow create: if isValidId(roomId)
+          && isValidId(msgId)
+          && isVerifiedUser()
+          && hasExactAddaMessageKeys(incoming())
+          && isValidAddaMessage(incoming())
+          && incoming().senderId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/addaRooms/$(roomId));
+        allow update, delete: if false;
+      }
+
+      match /gifts/{giftId} {
+        allow get: if isValidId(roomId) && isValidId(giftId);
+        allow list: if isValidId(roomId);
+        allow create: if isValidId(roomId)
+          && isValidId(giftId)
+          && isVerifiedUser()
+          && hasExactAddaGiftKeys(incoming())
+          && isValidAddaGift(incoming())
+          && incoming().senderId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/addaRooms/$(roomId));
+        allow update, delete: if false;
+      }
+    }
+  }
+}

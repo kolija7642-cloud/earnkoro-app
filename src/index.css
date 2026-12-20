@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+  --font-bn: "Hind Siliguri", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-ek-forest: #064E3B;
+  --color-ek-emerald: #047857;
+  --color-ek-jade: #059669;
+  --color-ek-mint: #ECFDF5;
+  --color-ek-gold: #C8961E;
+  --color-ek-gold-light: #E8C158;
+  --color-ek-gold-deep: #8C6308;
+  --color-ek-canvas: #F5F8F6;
+  --color-ek-surface: #FFFFFF;
+  --color-ek-border: #E0E8E3;
+  --color-ek-ink: #0E241C;
+  --color-ek-muted: #4A6359;
+  --color-ek-bkash: #E2136E;
+  --color-ek-nagad: #F04E23;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-ek-canvas);
+    color: var(--color-ek-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.25rem);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes ek-spin-settle {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ek-page-enter {
+  animation: ek-spin-settle 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ek-page-enter {
+    animation: none;
+  }
+}

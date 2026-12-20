@@ -1,0 +1,6 @@
+{
+  "name": "EarnKoro",
+  "description": "Trusted Bangladeshi earning app in Bangla & English with surveys, videos, quizzes, spin wheel, daily tournaments, referrals, and bKash/Nagad payouts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
