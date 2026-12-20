@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Coins, Lock, Wallet } from 'lucide-react';
 import {
   FIRST_WITHDRAW_MIN_TAKA,
@@ -6,8 +6,9 @@ import {
   POINTS_PER_100_TAKA,
   formatTaka,
 } from '../../lib/catalog';
+import { normalizeBdMobile } from '../../lib/localAuth';
 import type { TransactionRecord, UserProfile, WithdrawalRecord } from '../../lib/dataService';
-import type { AdminSettings } from '../../lib/adminStore';
+import { isAdminMobile, type AdminSettings } from '../../lib/adminStore';
 
 interface WalletPageProps {
   profile: UserProfile | null;
@@ -30,11 +31,22 @@ export const WalletPage: React.FC<WalletPageProps> = ({
   onWithdraw,
   onOpenAdda,
 }) => {
+  const getSafeUserPhone = (raw?: string | null): string => {
+    if (!raw) return '';
+    const trimmed = raw.trim();
+    if (!trimmed || isAdminMobile(trimmed)) return '';
+    return normalizeBdMobile(trimmed) || '';
+  };
+
   const [method, setMethod] = useState<'bKash' | 'Nagad'>('bKash');
-  const [accountNumber, setAccountNumber] = useState(profile?.phone || '');
+  const [accountNumber, setAccountNumber] = useState(() => getSafeUserPhone(profile?.phone));
   const [amountInput, setAmountInput] = useState('');
   const [formMsg, setFormMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [convertPoints, setConvertPoints] = useState(1000);
+
+  useEffect(() => {
+    setAccountNumber(getSafeUserPhone(profile?.phone));
+  }, [profile?.uid, profile?.phone]);
 
   const pendingTaka = profile?.pendingTaka ?? 0;
   const availableTaka = profile?.availableTaka ?? 0;
@@ -131,8 +143,16 @@ export const WalletPage: React.FC<WalletPageProps> = ({
             <li>• পেমেন্ট: পরের মাসের ১০ তারিখ</li>
             <li>• প্রথমবার: {firstMin} টাকা</li>
             <li>• এরপর: {nextMin} টাকা</li>
-            <li>• bKash: {adminSettings?.bkashNumber || '01970417711'}</li>
-            <li>• Nagad: {adminSettings?.nagadNumber || '01970417711'}</li>
+            {adminSettings?.bkashNumber && !isAdminMobile(adminSettings.bkashNumber) && (
+              <li>• bKash: {adminSettings.bkashNumber}</li>
+            )}
+            {adminSettings?.nagadNumber && !isAdminMobile(adminSettings.nagadNumber) && (
+              <li>• Nagad: {adminSettings.nagadNumber}</li>
+            )}
+            {(!adminSettings?.bkashNumber || isAdminMobile(adminSettings.bkashNumber)) &&
+              (!adminSettings?.nagadNumber || isAdminMobile(adminSettings.nagadNumber)) && (
+                <li>• মাধ্যম: bKash / Nagad</li>
+              )}
           </ul>
 
           <div className="pt-4 border-t border-[#F0F4F2] space-y-2.5">
@@ -178,22 +198,33 @@ export const WalletPage: React.FC<WalletPageProps> = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                type="tel"
-                maxLength={11}
-                value={accountNumber}
-                onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ''))}
-                placeholder="01XXXXXXXXX"
-                className="w-full px-4 py-3 rounded-2xl border border-[#DCE6E0] font-mono text-sm focus:outline-none focus:border-[#047857]"
-              />
-              <input
-                type="number"
-                min={minWithdraw}
-                value={amountInput}
-                onChange={(e) => setAmountInput(e.target.value)}
-                placeholder={`৳${minWithdraw}`}
-                className="w-full px-4 py-3 rounded-2xl border border-[#DCE6E0] font-mono text-sm focus:outline-none focus:border-[#047857]"
-              />
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-[#4A6359]">
+                  আপনার {method} নম্বর
+                </label>
+                <input
+                  type="tel"
+                  maxLength={11}
+                  value={accountNumber}
+                  onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ''))}
+                  placeholder="01XXXXXXXXX"
+                  autoComplete="tel"
+                  className="w-full px-4 py-3 rounded-2xl border border-[#DCE6E0] font-mono text-sm focus:outline-none focus:border-[#047857]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-[#4A6359]">
+                  পরিমাণ (৳)
+                </label>
+                <input
+                  type="number"
+                  min={minWithdraw}
+                  value={amountInput}
+                  onChange={(e) => setAmountInput(e.target.value)}
+                  placeholder={`৳${minWithdraw}`}
+                  className="w-full px-4 py-3 rounded-2xl border border-[#DCE6E0] font-mono text-sm focus:outline-none focus:border-[#047857]"
+                />
+              </div>
             </div>
 
             {formMsg && (

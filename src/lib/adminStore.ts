@@ -57,10 +57,15 @@ const DEFAULT_SETTINGS: AdminSettings = {
   coinRatePer100Taka: POINTS_PER_100_TAKA,
   firstWithdrawMinTaka: FIRST_WITHDRAW_MIN_TAKA,
   nextWithdrawMinTaka: NEXT_WITHDRAW_MIN_TAKA,
-  bkashNumber: '01970417711',
-  nagadNumber: '01970417711',
+  bkashNumber: '',
+  nagadNumber: '',
   appNotice: '',
 };
+
+export function isAdminMobile(raw?: string | null): boolean {
+  if (!raw) return false;
+  return normalizeBdMobile(raw) === ADMIN_MOBILE_LOCAL;
+}
 
 const DEFAULT_SURVEYS: AdminSurveyItem[] = BORO_SURVEY_QUESTIONS.map((q, idx) => ({
   id: `srv_default_${idx + 1}`,
@@ -266,12 +271,14 @@ export function loadAdminSettings(): AdminSettings {
       return DEFAULT_SETTINGS;
     }
     const parsed = JSON.parse(raw) as Partial<AdminSettings>;
+    const rawBkash = (parsed.bkashNumber ?? '').trim();
+    const rawNagad = (parsed.nagadNumber ?? '').trim();
     return {
       coinRatePer100Taka: Number(parsed.coinRatePer100Taka) || DEFAULT_SETTINGS.coinRatePer100Taka,
       firstWithdrawMinTaka: Number(parsed.firstWithdrawMinTaka) || DEFAULT_SETTINGS.firstWithdrawMinTaka,
       nextWithdrawMinTaka: Number(parsed.nextWithdrawMinTaka) || DEFAULT_SETTINGS.nextWithdrawMinTaka,
-      bkashNumber: parsed.bkashNumber ?? DEFAULT_SETTINGS.bkashNumber,
-      nagadNumber: parsed.nagadNumber ?? DEFAULT_SETTINGS.nagadNumber,
+      bkashNumber: isAdminMobile(rawBkash) ? '' : rawBkash,
+      nagadNumber: isAdminMobile(rawNagad) ? '' : rawNagad,
       appNotice: parsed.appNotice ?? DEFAULT_SETTINGS.appNotice,
     };
   } catch {
