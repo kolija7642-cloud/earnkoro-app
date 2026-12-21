@@ -5,7 +5,6 @@ import {
   POINTS_PER_100_TAKA,
 } from './catalog';
 import {
-  normalizeBdMobile,
   type LocalUserData,
   type StoredAccount,
 } from './localAuth';
@@ -17,10 +16,7 @@ const ADMIN_SESSION_KEY = 'earnkoro_admin_session';
 const ADMIN_SURVEYS_KEY = 'earnkoro_admin_surveys';
 const ADMIN_SETTINGS_KEY = 'earnkoro_admin_settings';
 
-const ADMIN_MOBILE_LOCAL = '01970417711';
-// SHA-256 of "ek_admin_salt:Abcd7642" computed dynamically on login
-const ADMIN_SALT = 'ek_admin_v1';
-const ADMIN_CRED_KEY = 'Abcd7642';
+// Admin authentication and secret storage are handled exclusively on the server (server.ts).
 
 export interface AdminSurveyItem {
   id: string;
@@ -62,9 +58,8 @@ const DEFAULT_SETTINGS: AdminSettings = {
   appNotice: '',
 };
 
-export function isAdminMobile(raw?: string | null): boolean {
-  if (!raw) return false;
-  return normalizeBdMobile(raw) === ADMIN_MOBILE_LOCAL;
+export function isAdminMobile(_raw?: string | null): boolean {
+  return false;
 }
 
 const DEFAULT_SURVEYS: AdminSurveyItem[] = BORO_SURVEY_QUESTIONS.map((q, idx) => ({
@@ -77,11 +72,9 @@ const DEFAULT_SURVEYS: AdminSurveyItem[] = BORO_SURVEY_QUESTIONS.map((q, idx) =>
   enabled: true,
 }));
 
-export function verifyAdminCredentials(rawMobile: string, password: string): boolean {
-  const local = normalizeBdMobile(rawMobile);
-  const expected = `${ADMIN_SALT}:${ADMIN_CRED_KEY}`;
-  const provided = `${ADMIN_SALT}:${password}`;
-  return local === ADMIN_MOBILE_LOCAL && provided === expected;
+export function verifyAdminCredentials(_rawMobile: string, _password: string): boolean {
+  // Always verified server-side via /api/admin/login
+  return false;
 }
 
 export function isAdminLoggedIn(): boolean {

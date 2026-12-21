@@ -1,306 +1,513 @@
 import React, { useState } from 'react';
 import {
+  ArrowRight,
+  ArrowRightLeft,
+  Bell,
+  CheckSquare,
   ClipboardList,
+  Database,
   Download,
-  Gamepad2,
-  Heart,
-  MessageCircle,
-  Play,
+  FileText,
+  Image as ImageIcon,
+  Keyboard,
+  Mic,
+  PlaySquare,
   Radio,
-  Send,
-  Share2,
-  Users,
+  Sparkles,
   X,
 } from 'lucide-react';
-import {
-  EARN_METHODS,
-  FEED_THEMES,
-  HERO_BANNER_IMG,
-  PageId,
-  formatTaka,
-  getNextPayoutInfo,
-} from '../../lib/catalog';
-import type { CreatorVideoRecord, UserProfile, VideoCommentRecord } from '../../lib/dataService';
-import type { ActiveModalType } from '../EarnModals';
+import type {
+  NotificationItem,
+  PublicSettings,
+  ServerUser,
+  TaskItem,
+  TransactionItem,
+  WithdrawalWindowInfo,
+} from '../../lib/api';
+import { categoryLabel, formatBdt, formatDateTime, formatPts, type Lang } from '../../lib/i18n';
+
+export type AppPage =
+  | 'home'
+  | 'tasks'
+  | 'wallet'
+  | 'convert'
+  | 'withdraw'
+  | 'profile'
+  | 'adda'
+  | 'legal';
 
 interface HomePageProps {
-  profile: UserProfile | null;
-  videos: CreatorVideoRecord[];
-  onNavigate: (page: PageId) => void;
-  onOpenModal: (modal: ActiveModalType, video?: CreatorVideoRecord) => void;
-  onVideoLike: (videoId: string) => Promise<void>;
-  onVideoShare: (video: CreatorVideoRecord) => Promise<void>;
-  onLoadComments: (videoId: string) => Promise<VideoCommentRecord[]>;
-  onAddComment: (videoId: string, text: string) => Promise<VideoCommentRecord | null>;
-  onRequireAuth: () => void;
+  user: ServerUser;
+  lang: Lang;
+  onToggleLang: () => void;
+  settings: PublicSettings;
+  withdrawalWindow: WithdrawalWindowInfo;
+  availableCategories: { category: string; count: number }[];
+  featuredTasks: TaskItem[];
+  recentTransactions: TransactionItem[];
+  notifications: NotificationItem[];
+  unreadCount: number;
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
+  onNavigate: (page: AppPage, opts?: { taskTab?: 'micro' | 'partners' | 'videos'; category?: string }) => void;
+  onMarkNotificationsRead: () => Promise<void>;
+  onOpenDownload: () => void;
 }
 
-const EARN_ICONS = {
-  boro_survey: ClipboardList,
-  app_install: Download,
-  game_task: Gamepad2,
-  refer: Users,
+const CATEGORY_ICON_MAP: Record<string, React.ElementType> = {
+  surveys: ClipboardList,
+  typing: Keyboard,
+  data_entry: Database,
+  watch_videos: PlaySquare,
+  offers: Sparkles,
+  transcription: Mic,
+  pdf_to_word: FileText,
+  image_to_text: ImageIcon,
 };
 
+const HOME_ALLOWED_CATEGORIES = new Set([
+  'surveys',
+  'typing',
+  'data_entry',
+  'watch_videos',
+  'offers',
+  'transcription',
+  'pdf_to_word',
+  'image_to_text',
+]);
+
 export const HomePage: React.FC<HomePageProps> = ({
-  profile,
-  videos,
+  user,
+  lang,
+  onToggleLang,
+  settings,
+  withdrawalWindow,
+  availableCategories,
+  featuredTasks,
+  recentTransactions,
+  notifications,
+  unreadCount,
+  loading,
+  error,
+  onRetry,
   onNavigate,
-  onOpenModal,
-  onVideoLike,
-  onVideoShare,
-  onLoadComments,
-  onAddComment,
-  onRequireAuth,
+  onMarkNotificationsRead,
+  onOpenDownload,
 }) => {
-  const payout = getNextPayoutInfo();
-  const [likedIds, setLikedIds] = useState<string[]>([]);
-  const [commentVideo, setCommentVideo] = useState<CreatorVideoRecord | null>(null);
-  const [comments, setComments] = useState<VideoCommentRecord[]>([]);
-  const [commentInput, setCommentInput] = useState('');
-  const [loadingComments, setLoadingComments] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
 
-  const openComments = async (vid: CreatorVideoRecord) => {
-    setCommentVideo(vid);
-    setCommentInput('');
-    if (vid.id.startsWith('curated_')) {
-      setComments([
-        { id: 'c1', authorId: 'u1', authorName: 'সাদিয়া ইসলাম', text: 'খুব ভালো তথ্য।' },
-        { id: 'c2', authorId: 'u2', authorName: 'তারিক আহমেদ', text: 'পরের মাসের ১০ তারিখের অপেক্ষায়।' },
-      ]);
-      return;
-    }
-    setLoadingComments(true);
-    try {
-      const list = await onLoadComments(vid.id);
-      setComments(list);
-    } finally {
-      setLoadingComments(false);
+  const bn = lang === 'bn';
+  const rate = Math.max(1, settings.conversionPointsPer10Bdt || 100);
+  const estimatedBdt = (user.availablePoints / rate) * 10;
+  const pendingBdtEst = (user.pendingPoints / rate) * 10;
+  const initials = (user.name || 'EK')
+    .split(' ')
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  const visibleHomeCategories = availableCategories.filter((c) =>
+    HOME_ALLOWED_CATEGORIES.has(c.category)
+  );
+
+  const openNotifications = async () => {
+    setNotifOpen(true);
+    if (unreadCount > 0) {
+      await onMarkNotificationsRead();
     }
   };
 
-  const handleCommentSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!commentVideo || !commentInput.trim()) return;
-    if (!profile) {
-      onRequireAuth();
-      return;
-    }
-    const text = commentInput.trim();
-    if (commentVideo.id.startsWith('curated_')) {
-      setComments((prev) => [
-        { id: `local_${Date.now()}`, authorId: profile.uid, authorName: profile.displayName, text },
-        ...prev,
-      ]);
-      setCommentInput('');
-      return;
-    }
-    const saved = await onAddComment(commentVideo.id, text);
-    if (saved) {
-      setComments((prev) => [saved, ...prev]);
-      setCommentInput('');
-    }
-  };
+  if (loading) {
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="h-16 bg-white rounded-2xl border border-[#E2E8F0]" />
+        <div className="h-44 bg-white rounded-3xl border border-[#E2E8F0]" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="h-24 bg-white rounded-2xl border border-[#E2E8F0]" />
+          <div className="h-24 bg-white rounded-2xl border border-[#E2E8F0]" />
+          <div className="h-24 bg-white rounded-2xl border border-[#E2E8F0]" />
+          <div className="h-24 bg-white rounded-2xl border border-[#E2E8F0]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="bg-white rounded-3xl border border-[#E2E8F0] p-8 text-center space-y-3">
+        <p className="text-sm font-semibold text-rose-700">{error}</p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="px-5 py-2.5 rounded-xl bg-[#1D4ED8] text-white text-sm font-semibold hover:bg-[#1E40AF]"
+        >
+          {bn ? 'আবার চেষ্টা করুন' : 'Retry'}
+        </button>
+      </div>
+    );
+  }
+
+  const noticeText = bn ? settings.appNoticeBn || settings.appNotice : settings.appNotice;
 
   return (
     <div className="space-y-7 ek-page-enter">
-      {/* Hero Strip */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#042A1F] border border-[#0D4434]">
-        <img
-          src={HERO_BANNER_IMG}
-          alt="EarnKoro"
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover opacity-85"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#021E16]/95 via-[#03261C]/82 to-[#03261C]/40" />
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 p-6 sm:p-8 items-center">
-          <div className="lg:col-span-7 space-y-4">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white leading-tight">
-              আয় • আড্ডা • শর্ট ভিডিও
+      {/* Welcome Header */}
+      <section className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => onNavigate('profile')}
+            className="w-11 h-11 rounded-2xl bg-[#1D4ED8] text-white font-bold text-sm flex items-center justify-center shrink-0 hover:bg-[#1E40AF] transition-colors"
+            aria-label={bn ? 'প্রোফাইল' : 'Profile'}
+          >
+            {initials}
+          </button>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#64748B]">
+              {bn ? 'স্বাগতম' : 'Welcome back'}
+            </p>
+            <h1 className="text-lg sm:text-xl font-bold text-[#0F172A] truncate">
+              {user.name}
             </h1>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                onClick={() => onNavigate('earn')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#C8961E] text-[#052218] font-bold text-xs sm:text-sm hover:bg-[#E8C158] min-h-[42px]"
-              >
-                আয় শুরু করুন
-              </button>
-              <button
-                onClick={() => onNavigate('adda')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/12 text-white border border-white/25 font-semibold text-xs sm:text-sm hover:bg-white/20 min-h-[42px]"
-              >
-                <Radio className="w-4 h-4" />
-                আড্ডা রুম
-              </button>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onToggleLang}
+            className="h-9 px-3 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-[#334155] hover:border-[#1D4ED8] hover:text-[#1D4ED8] transition-colors whitespace-nowrap"
+          >
+            {bn ? 'EN' : 'বাংলা'}
+          </button>
+          <button
+            type="button"
+            onClick={openNotifications}
+            aria-label={bn ? 'নোটিফিকেশন' : 'Notifications'}
+            className="relative w-10 h-10 rounded-xl border border-[#E2E8F0] bg-white flex items-center justify-center text-[#334155] hover:border-[#1D4ED8] hover:text-[#1D4ED8] transition-colors"
+          >
+            <Bell className="w-4.5 h-4.5" />
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#059669] text-white text-[10px] font-bold flex items-center justify-center font-mono">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenDownload}
+            aria-label="App Download"
+            title="App Download"
+            className="w-8 h-8 rounded-full bg-[#059669] hover:bg-[#047857] active:scale-95 text-white flex items-center justify-center shrink-0 transition-all shadow-sm"
+          >
+            <Download className="w-4 h-4 text-white" strokeWidth={2.25} />
+          </button>
+        </div>
+      </section>
+
+      {noticeText && (
+        <div className="rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] px-4 py-3 text-xs font-medium text-[#1E3A8A]">
+          {noticeText}
+        </div>
+      )}
+
+      {/* Primary Balance Card */}
+      <section className="rounded-3xl bg-gradient-to-br from-[#0F2C59] via-[#1D4ED8] to-[#065F46] text-white p-6 sm:p-8 shadow-sm">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-7 space-y-2">
+            <p className="text-xs font-medium text-blue-100">
+              {bn ? 'উপলব্ধ পয়েন্ট ব্যালেন্স' : 'Available Points Balance'}
+            </p>
+            <div className="flex flex-wrap items-baseline gap-3">
+              <span className="text-4xl sm:text-5xl font-extrabold font-mono tabular-nums tracking-tight">
+                {user.availablePoints.toLocaleString('en-US')}
+              </span>
+              <span className="text-sm font-medium text-emerald-200">
+                {bn ? 'পয়েন্ট' : 'pts'}
+              </span>
+              <span className="text-sm text-white/75">·</span>
+              <span className="text-lg font-bold font-mono tabular-nums text-emerald-200">
+                ≈ {formatBdt(estimatedBdt)}
+              </span>
             </div>
+            <p className="text-xs text-blue-100/90">
+              {settings.conversionPointsPer10Bdt} {bn ? 'পয়েন্ট = ১০ টাকা' : 'points = 10 BDT'}
+              {' · '}
+              {bn
+                ? `পেন্ডিং: ${user.pendingPoints.toLocaleString('en-US')} পয়েন্ট (≈ ${formatBdt(pendingBdtEst)})`
+                : `Pending: ${user.pendingPoints.toLocaleString('en-US')} pts (≈ ${formatBdt(pendingBdtEst)})`}
+            </p>
           </div>
 
-          <div className="lg:col-span-5 grid grid-cols-3 gap-2.5 text-white font-mono tabular-nums">
-            <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 p-3.5">
-              <p className="text-[11px] font-sans text-white/75">পেন্ডিং</p>
-              <p className="text-lg font-extrabold text-[#F3D174] mt-0.5">{formatTaka(profile?.pendingTaka ?? 0)}</p>
-            </div>
-            <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 p-3.5">
-              <p className="text-[11px] font-sans text-white/75">উত্তোলনযোগ্য</p>
-              <p className="text-lg font-extrabold mt-0.5">{formatTaka(profile?.availableTaka ?? 0)}</p>
-            </div>
-            <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 p-3.5">
-              <p className="text-[11px] font-sans text-white/75">পেমেন্ট</p>
-              <p className="text-lg font-extrabold text-[#F3D174] mt-0.5">{payout.daysRemaining} দিন</p>
-            </div>
+          <div className="lg:col-span-5 flex flex-wrap lg:justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => onNavigate('convert')}
+              className="inline-flex items-center gap-2 px-5 h-11 rounded-xl bg-white text-[#0F172A] text-sm font-semibold hover:bg-blue-50 transition-colors"
+            >
+              <ArrowRightLeft className="w-4 h-4 text-[#1D4ED8]" />
+              {bn ? 'পয়েন্ট কনভার্ট' : 'Convert Points'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('withdraw')}
+              className="inline-flex items-center gap-2 px-5 h-11 rounded-xl bg-[#059669] text-white text-sm font-semibold hover:bg-[#047857] transition-colors"
+            >
+              {bn ? 'উত্তোলন' : 'Withdraw'}
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-6 pt-5 border-t border-white/15 grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+          <div>
+            <p className="text-[11px] text-blue-100/80">{bn ? 'আজকের আয়' : "Today's Earnings"}</p>
+            <p className="font-mono font-bold tabular-nums mt-0.5">{formatBdt(user.todayEarningsBdt)}</p>
+          </div>
+          <div>
+            <p className="text-[11px] text-blue-100/80">{bn ? 'পেন্ডিং পয়েন্ট' : 'Pending Points'}</p>
+            <p className="font-mono font-bold tabular-nums mt-0.5">{formatPts(user.pendingPoints)}</p>
+          </div>
+          <div>
+            <p className="text-[11px] text-blue-100/80">{bn ? 'উপলব্ধ টাকা' : 'Available BDT'}</p>
+            <p className="font-mono font-bold tabular-nums mt-0.5">{formatBdt(user.availableBdt)}</p>
+          </div>
+          <div>
+            <p className="text-[11px] text-blue-100/80">{bn ? 'উত্তোলন উইন্ডো' : 'Withdrawal Window'}</p>
+            <p className="font-semibold text-xs mt-1 text-emerald-200">
+              {withdrawalWindow.isOpen
+                ? bn
+                  ? 'এখন খোলা আছে'
+                  : 'Open now'
+                : bn
+                  ? `${withdrawalWindow.startDay}–${withdrawalWindow.endDay} তারিখ`
+                  : `${withdrawalWindow.startDay}th–${withdrawalWindow.endDay}th BST`}
+            </p>
           </div>
         </div>
       </section>
 
-      {/* Quick 4 Earn Shortcuts */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {EARN_METHODS.map((m) => {
-          const Icon = EARN_ICONS[m.id];
-          return (
-            <button
-              key={m.id}
-              onClick={() => onOpenModal(m.id)}
-              className="bg-white rounded-2xl border border-[#E0E8E3] p-4 text-left hover:border-[#047857] transition-colors space-y-2"
-            >
-              <div className="w-10 h-10 rounded-xl bg-[#ECFDF5] text-[#064E3B] flex items-center justify-center">
-                <Icon className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-sm font-bold text-[#0E241C]">{m.titleBn}</p>
-                <p className="text-xs font-mono font-bold text-[#B8860B] mt-0.5">{m.rewardBn}</p>
-              </div>
-            </button>
-          );
-        })}
-      </section>
-
-      {/* Short Video Feed */}
+      {/* Available Earning Opportunities (ONLY categories with active funded tasks) */}
       <section className="space-y-4">
-        <h2 className="text-xl font-bold text-[#0E241C]">শর্ট ভিডিও</h2>
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-lg font-bold text-[#0F172A]">
+            {bn ? 'উপলব্ধ কাজের বিভাগ' : 'Available Earning Opportunities'}
+          </h2>
+          <button
+            type="button"
+            onClick={() => onNavigate('tasks', { taskTab: 'micro' })}
+            className="text-xs font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
+          >
+            {bn ? 'সব কাজ দেখুন' : 'View all tasks'}
+          </button>
+        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {videos.map((vid) => {
-            const theme = FEED_THEMES[vid.themeIndex % FEED_THEMES.length];
-            const isLiked = likedIds.includes(vid.id);
-            return (
-              <article
-                key={vid.id}
-                className="bg-white rounded-3xl border border-[#E0E8E3] overflow-hidden flex flex-col"
+        {visibleHomeCategories.length === 0 ? (
+          <div className="bg-white rounded-3xl border border-[#E2E8F0] p-8 text-center space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center mx-auto">
+              <CheckSquare className="w-5 h-5" />
+            </div>
+            <h3 className="text-base font-bold text-[#0F172A]">
+              {bn ? 'বর্তমানে কোনো নতুন ফান্ডেড টাস্ক নেই' : 'No funded tasks available right now'}
+            </h3>
+            <p className="text-xs text-[#64748B] max-w-md mx-auto leading-relaxed">
+              {bn
+                ? 'EarnKoro শুধুমাত্র যাচাইকৃত ও ফান্ডেড কাজ প্রকাশ করে। অ্যাডমিন নতুন কাজ প্রকাশ করলে বা অনুমোদিত সার্ভে পার্টনার চালু হলে এখানে দেখা যাবে।'
+                : 'EarnKoro only publishes verified, funded tasks. Categories will appear here automatically once funded micro-jobs, sponsored videos, or approved survey partners are live.'}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => onNavigate('tasks', { taskTab: 'partners' })}
+                className="px-4 py-2 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#334155] hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
               >
+                {bn ? 'সার্ভে ও অফারওয়াল স্ট্যাটাস' : 'View partner status'}
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('adda')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#334155] hover:border-[#059669] hover:text-[#059669]"
+              >
+                <Radio className="w-3.5 h-3.5" />
+                {bn ? 'আড্ডা রুম' : 'Adda Room'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+            {visibleHomeCategories.map((cat) => {
+              const Icon = CATEGORY_ICON_MAP[cat.category] || CheckSquare;
+              const isVideo = cat.category === 'watch_videos';
+              const isPartner = cat.category === 'surveys' || cat.category === 'offers';
+              return (
                 <button
-                  onClick={() => onOpenModal('video_watch', vid)}
-                  className="group relative aspect-[4/5] w-full bg-[#06241B] text-left overflow-hidden"
+                  key={cat.category}
+                  type="button"
+                  onClick={() =>
+                    onNavigate('tasks', {
+                      taskTab: isVideo ? 'videos' : isPartner ? 'partners' : 'micro',
+                      category: isVideo || isPartner ? undefined : cat.category,
+                    })
+                  }
+                  className="bg-white rounded-2xl border border-[#E2E8F0] p-4 text-left hover:border-[#1D4ED8] transition-colors space-y-2.5"
                 >
-                  <img
-                    src={theme.image}
-                    alt={vid.title}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-sm text-white flex items-center justify-center border border-white/30">
-                      <Play className="w-5 h-5 fill-white ml-0.5" />
-                    </div>
+                  <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center">
+                    <Icon className="w-4.5 h-4.5" />
                   </div>
-                  <div className="absolute bottom-3.5 left-4 right-4 text-white space-y-1">
-                    <p className="text-[11px] font-medium text-[#E8C158] font-mono tabular-nums">
-                      {vid.views.toLocaleString()} ভিউ
+                  <div>
+                    <p className="text-sm font-bold text-[#0F172A] truncate">
+                      {categoryLabel(cat.category, lang)}
                     </p>
-                    <h3 className="text-sm font-bold leading-snug line-clamp-2">{vid.title}</h3>
-                    <p className="text-xs text-white/75 truncate">{vid.creatorName}</p>
+                    <p className="text-xs text-[#059669] font-mono tabular-nums mt-0.5">
+                      {cat.count} {bn ? 'টি উপলব্ধ' : 'available'}
+                    </p>
                   </div>
                 </button>
-
-                <div className="p-4 flex items-center justify-between">
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={async () => {
-                        if (isLiked) return;
-                        setLikedIds((prev) => [...prev, vid.id]);
-                        if (profile && !vid.id.startsWith('curated_')) {
-                          await onVideoLike(vid.id);
-                        }
-                      }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-[#0E241C] hover:bg-[#F2F6F4] min-h-[40px]"
-                    >
-                      <Heart className={`w-4 h-4 ${isLiked ? 'fill-rose-500 text-rose-500' : 'text-[#4A6359]'}`} />
-                      <span className="font-mono tabular-nums">{(vid.likes + (isLiked ? 1 : 0)).toLocaleString()}</span>
-                    </button>
-                    <button
-                      onClick={() => void openComments(vid)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-[#0E241C] hover:bg-[#F2F6F4] min-h-[40px]"
-                    >
-                      <MessageCircle className="w-4 h-4 text-[#4A6359]" />
-                      <span>কমেন্ট</span>
-                    </button>
-                  </div>
-                  <button
-                    onClick={() => void onVideoShare(vid)}
-                    className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold text-[#064E3B] hover:bg-[#ECFDF5] min-h-[40px]"
-                  >
-                    <Share2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
-      {/* Comments Drawer */}
-      {commentVideo && (
+      {/* Featured Tasks & Recent Transactions */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <section className="lg:col-span-7 bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[#0F172A]">
+              {bn ? 'নির্বাচিত কাজ' : 'Featured Tasks'}
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('tasks', { taskTab: 'micro' })}
+              className="text-xs font-semibold text-[#1D4ED8] inline-flex items-center gap-1 hover:underline"
+            >
+              {bn ? 'টাস্ক পেজ' : 'Tasks'}
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {featuredTasks.length === 0 ? (
+            <p className="text-xs text-[#64748B] py-6 text-center">
+              {bn ? 'এই মুহূর্তে কোনো নির্বাচিত কাজ নেই।' : 'No featured tasks published yet.'}
+            </p>
+          ) : (
+            <div className="divide-y divide-[#F1F5F9]">
+              {featuredTasks.map((task) => (
+                <button
+                  key={task.id}
+                  type="button"
+                  onClick={() =>
+                    onNavigate('tasks', {
+                      taskTab: task.category === 'watch_videos' ? 'videos' : 'micro',
+                      category: task.category === 'watch_videos' ? undefined : task.category,
+                    })
+                  }
+                  className="w-full py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#F8FAFC] -mx-2 px-2 rounded-xl transition-colors"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[#0F172A] truncate">
+                      {bn ? task.titleBn || task.title : task.title}
+                    </p>
+                    <p className="text-xs text-[#64748B] mt-0.5">
+                      {categoryLabel(task.category, lang)} · {task.estimatedMinutes} min
+                    </p>
+                  </div>
+                  <span className="font-mono font-bold text-sm text-[#059669] tabular-nums whitespace-nowrap shrink-0">
+                    +{formatPts(task.rewardPoints)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="lg:col-span-5 bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[#0F172A]">
+              {bn ? 'সাম্প্রতিক লেনদেন' : 'Recent Transactions'}
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('wallet')}
+              className="text-xs font-semibold text-[#1D4ED8] hover:underline"
+            >
+              {bn ? 'ওয়ালেট' : 'Wallet'}
+            </button>
+          </div>
+
+          {recentTransactions.length === 0 ? (
+            <p className="text-xs text-[#64748B] py-6 text-center">
+              {bn ? 'এখনো কোনো লেনদেন নেই।' : 'No transactions recorded yet.'}
+            </p>
+          ) : (
+            <div className="divide-y divide-[#F1F5F9]">
+              {recentTransactions.slice(0, 6).map((tx) => (
+                <div key={tx.id} className="py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#0F172A] truncate">{tx.note}</p>
+                    <p className="text-[11px] text-[#64748B] mt-0.5">
+                      {formatDateTime(tx.createdAt, lang)} · {tx.status}
+                    </p>
+                  </div>
+                  <div className="text-right font-mono text-xs font-bold tabular-nums shrink-0">
+                    {tx.bdtDelta !== 0 ? (
+                      <span className={tx.bdtDelta > 0 ? 'text-[#059669]' : 'text-rose-600'}>
+                        {tx.bdtDelta > 0 ? '+' : ''}
+                        {formatBdt(tx.bdtDelta)}
+                      </span>
+                    ) : (
+                      <span className={tx.pointsDelta >= 0 ? 'text-[#1D4ED8]' : 'text-rose-600'}>
+                        {tx.pointsDelta >= 0 ? '+' : ''}
+                        {tx.pointsDelta} pts
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Notifications Drawer */}
+      {notifOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#041A13]/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
-          onClick={() => setCommentVideo(null)}
+          className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setNotifOpen(false)}
         >
           <div
-            className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl border border-[#E0E8E3] max-h-[80vh] flex flex-col shadow-2xl"
+            className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl border border-[#E2E8F0] max-h-[75vh] flex flex-col shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[#E9F0EC]">
-              <h3 className="text-base font-bold text-[#0E241C] truncate">কমেন্ট</h3>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[#F1F5F9]">
+              <h3 className="text-base font-bold text-[#0F172A]">
+                {bn ? 'নোটিফিকেশন' : 'Notifications'}
+              </h3>
               <button
-                onClick={() => setCommentVideo(null)}
-                aria-label="বন্ধ করুন"
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-[#4A6359] hover:bg-[#F2F6F4]"
+                type="button"
+                onClick={() => setNotifOpen(false)}
+                aria-label="Close"
+                className="w-9 h-9 rounded-xl flex items-center justify-center text-[#64748B] hover:bg-[#F1F5F9]"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4.5 h-4.5" />
               </button>
             </div>
-
-            <div className="flex-1 overflow-y-auto p-5 space-y-3">
-              {loadingComments ? (
-                <p className="text-xs text-[#4A6359] text-center py-4">লোড হচ্ছে...</p>
-              ) : comments.length === 0 ? (
-                <p className="text-xs text-[#4A6359] text-center py-6">কোনো কমেন্ট নেই</p>
+            <div className="flex-1 overflow-y-auto p-5 divide-y divide-[#F1F5F9]">
+              {notifications.length === 0 ? (
+                <p className="text-xs text-[#64748B] text-center py-8">
+                  {bn ? 'কোনো নোটিফিকেশন নেই।' : 'No notifications yet.'}
+                </p>
               ) : (
-                comments.map((c) => (
-                  <div key={c.id} className="pb-3 border-b border-[#F0F4F2] last:border-0">
-                    <p className="text-xs font-bold text-[#064E3B]">{c.authorName}</p>
-                    <p className="text-sm text-[#0E241C] mt-0.5">{c.text}</p>
+                notifications.map((n) => (
+                  <div key={n.id} className="py-3 first:pt-0 last:pb-0 space-y-1">
+                    <p className="text-sm font-semibold text-[#0F172A]">{n.title}</p>
+                    <p className="text-xs text-[#475569] leading-relaxed">{n.body}</p>
+                    <p className="text-[11px] text-[#94A3B8]">{formatDateTime(n.createdAt, lang)}</p>
                   </div>
                 ))
               )}
             </div>
-
-            <form onSubmit={handleCommentSubmit} className="p-4 border-t border-[#E9F0EC] flex items-center gap-2">
-              <input
-                type="text"
-                maxLength={300}
-                value={commentInput}
-                onChange={(e) => setCommentInput(e.target.value)}
-                placeholder="কমেন্ট লিখুন..."
-                className="flex-1 px-3.5 py-2.5 rounded-xl border border-[#DCE6E0] text-sm focus:outline-none focus:border-[#047857]"
-              />
-              <button
-                type="submit"
-                disabled={!commentInput.trim()}
-                className="w-11 h-11 rounded-xl bg-[#064E3B] text-white flex items-center justify-center hover:bg-[#047857] disabled:opacity-45 shrink-0"
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            </form>
           </div>
         </div>
       )}

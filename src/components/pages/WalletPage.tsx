@@ -1,299 +1,259 @@
-import React, { useEffect, useState } from 'react';
-import { Coins, Lock, Wallet } from 'lucide-react';
-import {
-  FIRST_WITHDRAW_MIN_TAKA,
-  NEXT_WITHDRAW_MIN_TAKA,
-  POINTS_PER_100_TAKA,
-  formatTaka,
-} from '../../lib/catalog';
-import { normalizeBdMobile } from '../../lib/localAuth';
-import type { TransactionRecord, UserProfile, WithdrawalRecord } from '../../lib/dataService';
-import { isAdminMobile, type AdminSettings } from '../../lib/adminStore';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ArrowRightLeft, ArrowUpRight, Clock, Coins, Lock, Wallet } from 'lucide-react';
+import { api, type PublicSettings, type ServerUser, type TransactionItem } from '../../lib/api';
+import { formatBdt, formatDateTime, formatPts, type Lang } from '../../lib/i18n';
+import type { AppPage } from './HomePage';
 
 interface WalletPageProps {
-  profile: UserProfile | null;
-  transactions: TransactionRecord[];
-  withdrawals: WithdrawalRecord[];
-  adminSettings?: AdminSettings;
-  busy: boolean;
-  onRequireAuth: () => void;
-  onWithdraw: (method: 'bKash' | 'Nagad', accountNumber: string, amountTaka: number) => Promise<void>;
-  onOpenAdda: () => void;
+  user: ServerUser;
+  lang: Lang;
+  onUserUpdated: (user: ServerUser) => void;
+  onNavigate: (page: AppPage) => void;
 }
 
-export const WalletPage: React.FC<WalletPageProps> = ({
-  profile,
-  transactions,
-  withdrawals,
-  adminSettings,
-  busy,
-  onRequireAuth,
-  onWithdraw,
-  onOpenAdda,
-}) => {
-  const getSafeUserPhone = (raw?: string | null): string => {
-    if (!raw) return '';
-    const trimmed = raw.trim();
-    if (!trimmed || isAdminMobile(trimmed)) return '';
-    return normalizeBdMobile(trimmed) || '';
-  };
+const TX_FILTERS = [
+  { id: 'all', en: 'All', bn: 'সব' },
+  { id: 'task_reward', en: 'Tasks', bn: 'টাস্ক' },
+  { id: 'partner_credit', en: 'Partners', bn: 'পার্টনার' },
+  { id: 'conversion', en: 'Conversions', bn: 'কনভার্সন' },
+  { id: 'commission', en: 'Commissions', bn: 'কমিশন' },
+  { id: 'partner_reversal', en: 'Reversals', bn: 'রিভার্সাল' },
+  { id: 'withdrawal_request', en: 'Withdrawals', bn: 'উত্তোলন' },
+];
 
-  const [method, setMethod] = useState<'bKash' | 'Nagad'>('bKash');
-  const [accountNumber, setAccountNumber] = useState(() => getSafeUserPhone(profile?.phone));
-  const [amountInput, setAmountInput] = useState('');
-  const [formMsg, setFormMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
-  const [convertPoints, setConvertPoints] = useState(1000);
+export const WalletPage: React.FC<WalletPageProps> = ({
+  user,
+  lang,
+  onUserUpdated,
+  onNavigate,
+}) => {
+  const bn = lang === 'bn';
+  const [filter, setFilter] = useState('all');
+  const [transactions, setTransactions] = useState<TransactionItem[]>([]);
+  const [settings, setSettings] = useState<PublicSettings | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadWallet = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.wallet(filter);
+      setTransactions(res.transactions);
+      setSettings(res.settings);
+      onUserUpdated(res.user);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load wallet.');
+    } finally {
+      setLoading(false);
+    }
+  }, [filter, onUserUpdated]);
 
   useEffect(() => {
-    setAccountNumber(getSafeUserPhone(profile?.phone));
-  }, [profile?.uid, profile?.phone]);
+    void loadWallet();
+  }, [loadWallet]);
 
-  const pendingTaka = profile?.pendingTaka ?? 0;
-  const availableTaka = profile?.availableTaka ?? 0;
-  const points = profile?.pointsBalance ?? 0;
-  const coins = profile?.coinsBalance ?? 0;
-  const coinRate = adminSettings?.coinRatePer100Taka || POINTS_PER_100_TAKA;
-  const firstMin = adminSettings?.firstWithdrawMinTaka || FIRST_WITHDRAW_MIN_TAKA;
-  const nextMin = adminSettings?.nextWithdrawMinTaka || NEXT_WITHDRAW_MIN_TAKA;
-  const minWithdraw = (profile?.withdrawCount ?? 0) === 0 ? firstMin : nextMin;
-  const bdPhoneRegex = /^01[3-9][0-9]{8}$/;
-
-  const handleWithdrawSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!profile) {
-      onRequireAuth();
-      return;
-    }
-    const cleanPhone = accountNumber.trim();
-    const numericAmount = Number(amountInput);
-    if (!bdPhoneRegex.test(cleanPhone)) {
-      setFormMsg({ kind: 'err', text: 'সঠিক নম্বর দিন' });
-      return;
-    }
-    if (!Number.isFinite(numericAmount) || numericAmount < minWithdraw) {
-      setFormMsg({ kind: 'err', text: `সর্বনিম্ন ৳${minWithdraw}` });
-      return;
-    }
-    if (numericAmount > availableTaka) {
-      setFormMsg({ kind: 'err', text: 'পর্যাপ্ত ব্যালেন্স নেই' });
-      return;
-    }
-    await onWithdraw(method, cleanPhone, numericAmount);
-    setAmountInput('');
-    setFormMsg({ kind: 'ok', text: 'আবেদন জমা হয়েছে' });
-  };
+  const rate = Math.max(1, settings?.conversionPointsPer10Bdt || 100);
+  const estimatedBdt = (user.availablePoints / rate) * 10;
 
   return (
-    <div className="space-y-8 ek-page-enter">
-      {/* Balance Cards */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div className="bg-white rounded-3xl border border-[#E0E8E3] p-7 space-y-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#4A6359]">পেন্ডিং ব্যালেন্স</span>
-            <Lock className="w-4 h-4 text-[#B8860B]" />
-          </div>
-          <p className="text-4xl font-extrabold font-mono tabular-nums text-[#0E241C] tracking-tight">
-            {formatTaka(pendingTaka)}
+    <div className="space-y-6 ek-page-enter">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[#0F172A] tracking-tight">
+            {bn ? 'ওয়ালেট ও হিসাব' : 'Wallet & Ledger'}
+          </h1>
+          <p className="text-xs text-[#64748B] mt-0.5">
+            {bn
+              ? 'পয়েন্ট ও টাকা আলাদাভাবে সংরক্ষিত ও যাচাইযোগ্য।'
+              : 'Separate audited balances for points, BDT, and reserved withdrawals.'}
           </p>
-          <ul className="space-y-1.5 text-xs text-[#4A6359] pt-2 border-t border-[#F0F4F2]">
-            <li>• তোলা যাবে না</li>
-            <li className="font-mono tabular-nums">• {points.toLocaleString()} পয়েন্ট</li>
-          </ul>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => onNavigate('convert')}
+            className="inline-flex items-center gap-2 px-4 h-11 rounded-xl bg-[#1D4ED8] text-white text-xs sm:text-sm font-semibold hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
+          >
+            <ArrowRightLeft className="w-4 h-4" />
+            {bn ? 'পয়েন্ট কনভার্ট' : 'Convert Points'}
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('withdraw')}
+            className="inline-flex items-center gap-1.5 px-4 h-11 rounded-xl bg-[#059669] text-white text-xs sm:text-sm font-semibold hover:bg-[#047857] transition-colors whitespace-nowrap"
+          >
+            {bn ? 'উত্তোলন' : 'Withdraw'}
+            <ArrowUpRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* 4 Separate Balances */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white rounded-3xl border border-[#E2E8F0] p-5 space-y-2.5">
+          <div className="flex items-center justify-between text-xs font-medium text-[#64748B]">
+            <span>{bn ? 'উপলব্ধ পয়েন্ট' : 'Available Points'}</span>
+            <Coins className="w-4 h-4 text-[#1D4ED8]" />
+          </div>
+          <p className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#0F172A]">
+            {user.availablePoints.toLocaleString('en-US')}
+          </p>
+          <p className="text-[11px] text-[#059669] font-mono tabular-nums">
+            ≈ {formatBdt(estimatedBdt)}
+          </p>
         </div>
 
-        <div className="bg-[#064E3B] rounded-3xl p-7 text-white space-y-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#E8C158]">উত্তোলনযোগ্য ব্যালেন্স</span>
-            <Wallet className="w-4 h-4 text-[#E8C158]" />
+        <div className="bg-white rounded-3xl border border-[#E2E8F0] p-5 space-y-2.5">
+          <div className="flex items-center justify-between text-xs font-medium text-[#64748B]">
+            <span>{bn ? 'পেন্ডিং পয়েন্ট' : 'Pending Points'}</span>
+            <Clock className="w-4 h-4 text-amber-600" />
           </div>
-          <p className="text-4xl font-extrabold font-mono tabular-nums tracking-tight">
-            {formatTaka(availableTaka)}
+          <p className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#0F172A]">
+            {user.pendingPoints.toLocaleString('en-US')}
           </p>
-          <ul className="space-y-1.5 text-xs text-white/85 pt-2 border-t border-white/15">
-            <li>• তোলা যাবে</li>
-            <li>• bKash / Nagad</li>
-          </ul>
+          <p className="text-[11px] text-[#64748B]">
+            {bn ? 'কনভার্টযোগ্য নয়' : 'Not convertible yet'}
+          </p>
         </div>
 
-        <div className="bg-white rounded-3xl border border-[#E0E8E3] p-7 space-y-5 flex flex-col justify-between">
-          <div className="space-y-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#4A6359]">গিফট কয়েন</span>
-              <Coins className="w-4 h-4 text-[#B8860B]" />
-            </div>
-            <p className="text-4xl font-extrabold font-mono tabular-nums text-[#0E241C] tracking-tight">
-              {coins.toLocaleString()}
-            </p>
+        <div className="bg-[#065F46] rounded-3xl p-5 text-white space-y-2.5">
+          <div className="flex items-center justify-between text-xs font-medium text-emerald-100">
+            <span>{bn ? 'উপলব্ধ টাকা' : 'Available BDT'}</span>
+            <Wallet className="w-4 h-4 text-emerald-200" />
           </div>
-          <div className="space-y-2.5 pt-2 border-t border-[#F0F4F2]">
-            <p className="text-xs text-[#4A6359]">• Host 30% / Singer 30% / App 40%</p>
-            <button onClick={onOpenAdda} className="text-xs font-bold text-[#E2136E] hover:underline">
-              কয়েন কিনুন
-            </button>
+          <p className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums">
+            {formatBdt(user.availableBdt)}
+          </p>
+          <p className="text-[11px] text-emerald-100/90">
+            {bn ? 'মাসিক উইন্ডোতে তোলা যাবে' : 'Eligible during 10th–15th'}
+          </p>
+        </div>
+
+        <div className="bg-white rounded-3xl border border-[#E2E8F0] p-5 space-y-2.5">
+          <div className="flex items-center justify-between text-xs font-medium text-[#64748B]">
+            <span>{bn ? 'রিজার্ভড উত্তোলন' : 'Reserved Withdrawal'}</span>
+            <Lock className="w-4 h-4 text-[#1D4ED8]" />
           </div>
+          <p className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#0F172A]">
+            {formatBdt(user.reservedBdt)}
+          </p>
+          <p className="text-[11px] text-[#64748B]">
+            {bn ? 'প্রত্যাখ্যাত হলে ফেরত যাবে' : 'Returned if rejected'}
+          </p>
         </div>
       </section>
 
-      {/* Payment Info & Withdraw */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-5 bg-white rounded-3xl border border-[#E0E8E3] p-7 space-y-5">
-          <h2 className="text-base font-bold text-[#0E241C]">পেমেন্ট তথ্য</h2>
-          <ul className="space-y-3 text-sm text-[#0E241C]">
-            <li>• {coinRate} পয়েন্ট = ১০০ টাকা</li>
-            <li>• পেমেন্ট: পরের মাসের ১০ তারিখ</li>
-            <li>• প্রথমবার: {firstMin} টাকা</li>
-            <li>• এরপর: {nextMin} টাকা</li>
-            {adminSettings?.bkashNumber && !isAdminMobile(adminSettings.bkashNumber) && (
-              <li>• bKash: {adminSettings.bkashNumber}</li>
-            )}
-            {adminSettings?.nagadNumber && !isAdminMobile(adminSettings.nagadNumber) && (
-              <li>• Nagad: {adminSettings.nagadNumber}</li>
-            )}
-            {(!adminSettings?.bkashNumber || isAdminMobile(adminSettings.bkashNumber)) &&
-              (!adminSettings?.nagadNumber || isAdminMobile(adminSettings.nagadNumber)) && (
-                <li>• মাধ্যম: bKash / Nagad</li>
-              )}
-          </ul>
+      {/* Conversion Rate Shortcut Strip */}
+      <section className="rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <p className="text-sm font-bold text-[#1E3A8A]">
+            {bn ? 'পয়েন্ট কনভার্সন রেট' : 'Point Conversion Rate'}
+          </p>
+          <p className="text-xs text-[#1E40AF] font-mono tabular-nums">
+            {rate} pts = ৳10 · 1 pt = ৳{(10 / rate).toFixed(2)} · {(rate * 10).toLocaleString()} pts = ৳100 · {(rate * 50).toLocaleString()} pts = ৳500
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onNavigate('convert')}
+          className="px-4 h-10 rounded-xl bg-white border border-[#93C5FD] text-xs font-semibold text-[#1D4ED8] hover:bg-blue-50 whitespace-nowrap self-start sm:self-center"
+        >
+          {bn ? 'আলাদা কনভার্ট পেজ খুলুন' : 'Open Convert Points'}
+        </button>
+      </section>
 
-          <div className="pt-4 border-t border-[#F0F4F2] space-y-2.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-[#4A6359]">হিসাব</span>
-              <span className="font-mono font-bold text-[#047857] tabular-nums">
-                {convertPoints.toLocaleString()} = {formatTaka((convertPoints / coinRate) * 100)}
-              </span>
-            </div>
-            <input
-              type="range"
-              min={1000}
-              max={50000}
-              step={500}
-              value={convertPoints}
-              onChange={(e) => setConvertPoints(Number(e.target.value))}
-              className="w-full accent-[#047857]"
-            />
+      {/* Auditable Transaction Ledger */}
+      <section className="bg-white rounded-3xl border border-[#E2E8F0] overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#F1F5F9] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <h2 className="text-base font-bold text-[#0F172A]">
+            {bn ? 'লেনদেন খতিয়ান' : 'Transaction Ledger'}
+          </h2>
+          <div className="flex flex-wrap gap-1.5">
+            {TX_FILTERS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFilter(f.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  filter === f.id
+                    ? 'bg-[#1D4ED8] text-white'
+                    : 'bg-[#F8FAFC] text-[#475569] hover:text-[#0F172A]'
+                }`}
+              >
+                {bn ? f.bn : f.en}
+              </button>
+            ))}
           </div>
-        </section>
+        </div>
 
-        <section className="lg:col-span-7 bg-white rounded-3xl border border-[#E0E8E3] p-7 space-y-5">
-          <h2 className="text-base font-bold text-[#0E241C]">টাকা উত্তোলন</h2>
-
-          <form onSubmit={handleWithdrawSubmit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              {(['bKash', 'Nagad'] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setMethod(m)}
-                  className={`py-3.5 rounded-2xl border text-sm font-bold transition-colors min-h-[48px] ${
-                    method === m
-                      ? m === 'bKash'
-                        ? 'border-[#E2136E] bg-[#E2136E]/8 text-[#C40E5E]'
-                        : 'border-[#F04E23] bg-[#F04E23]/8 text-[#D13F18]'
-                      : 'border-[#DCE6E0] text-[#4A6359] hover:text-[#0E241C]'
-                  }`}
-                >
-                  • {m}
-                </button>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#4A6359]">
-                  আপনার {method} নম্বর
-                </label>
-                <input
-                  type="tel"
-                  maxLength={11}
-                  value={accountNumber}
-                  onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ''))}
-                  placeholder="01XXXXXXXXX"
-                  autoComplete="tel"
-                  className="w-full px-4 py-3 rounded-2xl border border-[#DCE6E0] font-mono text-sm focus:outline-none focus:border-[#047857]"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#4A6359]">
-                  পরিমাণ (৳)
-                </label>
-                <input
-                  type="number"
-                  min={minWithdraw}
-                  value={amountInput}
-                  onChange={(e) => setAmountInput(e.target.value)}
-                  placeholder={`৳${minWithdraw}`}
-                  className="w-full px-4 py-3 rounded-2xl border border-[#DCE6E0] font-mono text-sm focus:outline-none focus:border-[#047857]"
-                />
-              </div>
-            </div>
-
-            {formMsg && (
-              <p className={`text-xs font-semibold ${formMsg.kind === 'ok' ? 'text-[#047857]' : 'text-rose-700'}`}>
-                {formMsg.text}
-              </p>
-            )}
-
+        {loading ? (
+          <p className="p-8 text-center text-xs text-[#64748B]">
+            {bn ? 'লোড হচ্ছে...' : 'Loading transactions...'}
+          </p>
+        ) : error ? (
+          <div className="p-8 text-center space-y-2">
+            <p className="text-xs font-semibold text-rose-600">{error}</p>
             <button
-              disabled={busy}
-              type="submit"
-              className="w-full py-3.5 rounded-2xl bg-[#064E3B] text-white text-sm font-semibold hover:bg-[#047857] disabled:opacity-50 min-h-[48px]"
+              type="button"
+              onClick={loadWallet}
+              className="text-xs font-semibold text-[#1D4ED8] underline"
             >
-              {profile ? `${method}-এ তুলুন` : 'লগইন করুন'}
+              {bn ? 'পুনরায় চেষ্টা করুন' : 'Retry'}
             </button>
-          </form>
-        </section>
-      </div>
-
-      {/* History */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="bg-white rounded-3xl border border-[#E0E8E3] p-6 space-y-4">
-          <h3 className="text-sm font-bold text-[#0E241C]">উত্তোলনের ইতিহাস</h3>
-          {withdrawals.length === 0 ? (
-            <p className="text-xs text-[#4A6359]">কোনো আবেদন নেই</p>
-          ) : (
-            <div className="divide-y divide-[#F0F4F2]">
-              {withdrawals.map((w) => (
-                <div key={w.id} className="py-3 flex items-center justify-between text-sm">
-                  <div>
-                    <p className="font-semibold text-[#0E241C]">{w.method}</p>
-                    <p className="text-xs text-[#4A6359] font-mono">{w.accountNumber}</p>
-                  </div>
-                  <span className="font-mono font-bold tabular-nums text-[#064E3B]">
-                    {formatTaka(w.amountTaka)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="bg-white rounded-3xl border border-[#E0E8E3] p-6 space-y-4">
-          <h3 className="text-sm font-bold text-[#0E241C]">সাম্প্রতিক হিসাব</h3>
-          {transactions.length === 0 ? (
-            <p className="text-xs text-[#4A6359]">কোনো লেনদেন নেই</p>
-          ) : (
-            <div className="divide-y divide-[#F0F4F2]">
-              {transactions.slice(0, 8).map((tx) => (
-                <div key={tx.id} className="py-3 flex items-center justify-between gap-3 text-sm">
-                  <p className="font-medium text-[#0E241C] truncate">{tx.title}</p>
-                  <div className="text-right font-mono tabular-nums shrink-0">
-                    {tx.takaDelta !== 0 && (
-                      <span className={`font-bold ${tx.takaDelta >= 0 ? 'text-[#047857]' : 'text-rose-700'}`}>
-                        {tx.takaDelta >= 0 ? '+' : ''}৳{Math.abs(tx.takaDelta)}
-                      </span>
-                    )}
-                    {tx.takaDelta === 0 && tx.pointsDelta !== 0 && (
-                      <span className="font-bold text-[#B8860B]">
-                        {tx.pointsDelta > 0 ? '+' : ''}{tx.pointsDelta}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+          </div>
+        ) : transactions.length === 0 ? (
+          <p className="p-10 text-center text-xs text-[#64748B]">
+            {bn ? 'এই ফিল্টারে কোনো লেনদেন পাওয়া যায়নি।' : 'No transactions found for this filter.'}
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[#F1F5F9] text-[11px] font-semibold text-[#64748B] bg-[#F8FAFC]">
+                  <th className="py-3 px-6">{bn ? 'আইডি' : 'Transaction ID'}</th>
+                  <th className="py-3 px-4">{bn ? 'তারিখ' : 'Date'}</th>
+                  <th className="py-3 px-4">{bn ? 'ধরন' : 'Type'}</th>
+                  <th className="py-3 px-4 text-right">{bn ? 'পরিমাণ' : 'Amount'}</th>
+                  <th className="py-3 px-6 text-right">{bn ? 'স্ট্যাটাস' : 'Status'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9] text-xs">
+                {transactions.map((tx) => (
+                  <tr key={tx.id} className="hover:bg-[#F8FAFC]/80">
+                    <td className="py-3.5 px-6 font-mono text-[#334155] whitespace-nowrap">{tx.id}</td>
+                    <td className="py-3.5 px-4 text-[#64748B] whitespace-nowrap">
+                      {formatDateTime(tx.createdAt, lang)}
+                    </td>
+                    <td className="py-3.5 px-4 text-[#0F172A]">
+                      <p className="font-semibold capitalize">{tx.type.replace(/_/g, ' ')}</p>
+                      <p className="text-[11px] text-[#64748B] truncate max-w-[260px]">{tx.note}</p>
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-mono font-bold tabular-nums whitespace-nowrap">
+                      {tx.bdtDelta !== 0 && (
+                        <div className={tx.bdtDelta > 0 ? 'text-[#059669]' : 'text-rose-600'}>
+                          {tx.bdtDelta > 0 ? '+' : ''}
+                          {formatBdt(tx.bdtDelta)}
+                        </div>
+                      )}
+                      {tx.pointsDelta !== 0 && (
+                        <div className={tx.pointsDelta > 0 ? 'text-[#1D4ED8]' : 'text-[#64748B]'}>
+                          {tx.pointsDelta > 0 ? '+' : ''}
+                          {formatPts(tx.pointsDelta)}
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-3.5 px-6 text-right capitalize font-semibold whitespace-nowrap text-[#334155]">
+                      {tx.status.replace(/_/g, ' ')}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 };

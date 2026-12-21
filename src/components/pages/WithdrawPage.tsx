@@ -1,0 +1,417 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { CalendarClock, CheckCircle2, Lock, ShieldCheck, Wallet } from 'lucide-react';
+import {
+  api,
+  type PublicSettings,
+  type ServerUser,
+  type WithdrawalItem,
+  type WithdrawalWindowInfo,
+} from '../../lib/api';
+import { normalizeBdMobile } from '../../lib/localAuth';
+import { WITHDRAWAL_STATUS_LABEL, formatBdt, formatDateTime, type Lang } from '../../lib/i18n';
+
+interface WithdrawPageProps {
+  user: ServerUser;
+  lang: Lang;
+  onUserUpdated: (user: ServerUser) => void;
+  onToast: (msg: string) => void;
+}
+
+function formatCountdown(targetIso: string): string {
+  const diff = Math.max(0, new Date(targetIso).getTime() - Date.now());
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+  const mins = Math.floor((diff / (1000 * 60)) % 60);
+  const secs = Math.floor((diff / 1000) % 60);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${days}d ${pad(hours)}h ${pad(mins)}m ${pad(secs)}s`;
+}
+
+export const WithdrawPage: React.FC<WithdrawPageProps> = ({
+  user,
+  lang,
+  onUserUpdated,
+  onToast,
+}) => {
+  const bn = lang === 'bn';
+  const [settings, setSettings] = useState<PublicSettings | null>(null);
+  const [windowInfo, setWindowInfo] = useState<WithdrawalWindowInfo | null>(null);
+  const [hasThisMonthRequest, setHasThisMonthRequest] = useState(false);
+  const [withdrawals, setWithdrawals] = useState<WithdrawalItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [method, setMethod] = useState<'bKash' | 'Nagad'>('bKash');
+  // Auto-fill with logged-in user's own mobile number; empty by default if absent; never admin number
+  const [accountNumber, setAccountNumber] = useState(() => normalizeBdMobile(user.mobileLocal || '') || '');
+  const [amountInput, setAmountInput] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [formMsg, setFormMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [countdownText, setCountdownText] = useState('');
+
+  useEffect(() => {
+    setAccountNumber(normalizeBdMobile(user.mobileLocal || '') || '');
+  }, [user.uid, user.mobileLocal]);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.withdrawals();
+      setSettings(res.settings);
+      setWindowInfo(res.withdrawalWindow);
+      setHasThisMonthRequest(res.hasThisMonthRequest);
+      setWithdrawals(res.withdrawals);
+      onUserUpdated(res.user);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load withdrawals.');
+    } finally {
+      setLoading(false);
+    }
+  }, [onUserUpdated]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  useEffect(() => {
+    if (!windowInfo) return;
+    const targetIso = windowInfo.isOpen && windowInfo.currentCloseIso
+      ? windowInfo.currentCloseIso
+      : windowInfo.nextOpenIso;
+    const tick = () => setCountdownText(formatCountdown(targetIso));
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [windowInfo]);
+
+  const minWithdraw = settings?.minWithdrawBdt ?? 100;
+  const feeFixed = settings?.withdrawFeeBdt ?? 0;
+  const feePct = settings?.withdrawFeePct ?? 0;
+  const amountNum = Number(amountInput) || 0;
+  const estimatedFee = amountNum > 0 ? Number((feeFixed + (amountNum * feePct) / 100).toFixed(2)) : 0;
+  const netReceive = Math.max(0, Number((amountNum - estimatedFee).toFixed(2)));
+
+  const canWithdraw = Boolean(
+    windowInfo?.isOpen &&
+      !hasThisMonthRequest &&
+      user.availableBdt >= minWithdraw
+  );
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormMsg(null);
+    const cleanPhone = normalizeBdMobile(accountNumber);
+    if (!cleanPhone) {
+      setFormMsg({
+        kind: 'err',
+        text: bn ? 'সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন (01XXXXXXXXX)।' : 'Enter a valid 11-digit mobile number (01XXXXXXXXX).',
+      });
+      return;
+    }
+    if (amountNum < minWithdraw) {
+      setFormMsg({
+        kind: 'err',
+        text: bn ? `সর্বনিম্ন উত্তোলন ${formatBdt(minWithdraw)}।` : `Minimum withdrawal is ${formatBdt(minWithdraw)}.`,
+      });
+      return;
+    }
+    if (amountNum > user.availableBdt) {
+      setFormMsg({
+        kind: 'err',
+        text: bn ? 'পর্যাপ্ত উপলব্ধ BDT ব্যালেন্স নেই।' : 'Insufficient available BDT balance.',
+      });
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await api.requestWithdrawal({
+        method,
+        accountNumber: cleanPhone,
+        amountBdt: amountNum,
+      });
+      onUserUpdated(res.user);
+      setAmountInput('');
+      setFormMsg({
+        kind: 'ok',
+        text: bn ? 'উত্তোলন আবেদন জমা হয়েছে ও ব্যালেন্স রিজার্ভ করা হয়েছে।' : 'Withdrawal request submitted and balance reserved.',
+      });
+      onToast(bn ? 'উত্তোলন আবেদন জমা হয়েছে' : 'Withdrawal request submitted');
+      await loadData();
+    } catch (err) {
+      setFormMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Withdrawal request failed.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="space-y-5 animate-pulse">
+        <div className="h-32 bg-white rounded-3xl border border-[#E2E8F0]" />
+        <div className="h-64 bg-white rounded-3xl border border-[#E2E8F0]" />
+      </div>
+    );
+  }
+
+  if (error || !windowInfo) {
+    return (
+      <div className="bg-white rounded-3xl border border-[#E2E8F0] p-8 text-center space-y-3">
+        <p className="text-sm font-semibold text-rose-600">{error || 'Unable to load withdrawal status.'}</p>
+        <button
+          type="button"
+          onClick={loadData}
+          className="px-5 py-2.5 rounded-xl bg-[#1D4ED8] text-white text-sm font-semibold"
+        >
+          {bn ? 'আবার চেষ্টা করুন' : 'Retry'}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 ek-page-enter">
+      <div>
+        <h1 className="text-2xl font-bold text-[#0F172A] tracking-tight">
+          {bn ? 'মাসিক উত্তোলন' : 'Monthly Withdrawal'}
+        </h1>
+        <p className="text-xs text-[#64748B] mt-0.5">
+          {bn
+            ? `প্রতি মাসে একবার • প্রতি মাসের ${windowInfo.startDay} তারিখ রাত ১২:০০ থেকে ${windowInfo.endDay} তারিখ রাত ১১:৫৯ (Asia/Dhaka)`
+            : `Once per calendar month · ${windowInfo.startDay}th 12:00 AM – ${windowInfo.endDay}th 11:59 PM (Asia/Dhaka)`}
+        </p>
+      </div>
+
+      {/* Window Countdown Banner */}
+      <section
+        className={`rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border ${
+          windowInfo.isOpen
+            ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
+            : 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1E3A8A]'
+        }`}
+      >
+        <div className="flex items-start gap-3">
+          {windowInfo.isOpen ? (
+            <CheckCircle2 className="w-5 h-5 text-[#059669] shrink-0 mt-0.5" />
+          ) : (
+            <CalendarClock className="w-5 h-5 text-[#1D4ED8] shrink-0 mt-0.5" />
+          )}
+          <div>
+            <p className="text-sm font-bold">
+              {windowInfo.isOpen
+                ? bn
+                  ? 'উত্তোলন উইন্ডো এখন খোলা আছে'
+                  : 'Withdrawal window is open'
+                : bn
+                  ? 'উত্তোলন উইন্ডো এখন বন্ধ'
+                  : 'Withdrawal window is currently closed'}
+            </p>
+            <p className="text-xs opacity-90 mt-0.5">
+              {windowInfo.isOpen
+                ? bn
+                  ? `বন্ধ হবে ${windowInfo.endDay} তারিখ রাত ১১:৫৯ (BST)`
+                  : `Closes on the ${windowInfo.endDay}th at 11:59 PM BST`
+                : bn
+                  ? `পরবর্তী উইন্ডো খুলবে: ${windowInfo.nextOpenLabelBn}`
+                  : `Next window opens: ${windowInfo.nextOpenLabelEn}`}
+            </p>
+          </div>
+        </div>
+
+        <div className="font-mono font-extrabold text-lg tabular-nums shrink-0">
+          {countdownText}
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Eligibility & Balances */}
+        <section className="lg:col-span-5 space-y-4">
+          <div className="bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-[#64748B]">
+                {bn ? 'উপলব্ধ BDT ব্যালেন্স' : 'Available BDT Balance'}
+              </span>
+              <Wallet className="w-4 h-4 text-[#059669]" />
+            </div>
+            <p className="text-4xl font-extrabold font-mono tabular-nums text-[#0F172A]">
+              {formatBdt(user.availableBdt)}
+            </p>
+            <div className="pt-3 border-t border-[#F1F5F9] flex items-center justify-between text-xs">
+              <span className="text-[#64748B] inline-flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                {bn ? 'রিজার্ভড ব্যালেন্স' : 'Reserved Balance'}
+              </span>
+              <span className="font-mono font-bold tabular-nums text-[#0F172A]">
+                {formatBdt(user.reservedBdt)}
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-3">
+            <h2 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#1D4ED8]" />
+              {bn ? 'উত্তোলন যোগ্যতা ও ফি' : 'Eligibility & Fees'}
+            </h2>
+            <ul className="space-y-2 text-xs text-[#334155]">
+              <li className="flex items-center justify-between">
+                <span>{bn ? 'সর্বনিম্ন উত্তোলন' : 'Minimum withdrawal'}</span>
+                <span className="font-mono font-bold">{formatBdt(minWithdraw)}</span>
+              </li>
+              <li className="flex items-center justify-between">
+                <span>{bn ? 'প্রযোজ্য ফি' : 'Withdrawal fee'}</span>
+                <span className="font-mono font-bold">
+                  {feeFixed === 0 && feePct === 0
+                    ? bn ? 'ফ্রি' : 'Free'
+                    : `${formatBdt(feeFixed)}${feePct > 0 ? ` + ${feePct}%` : ''}`}
+                </span>
+              </li>
+              <li className="flex items-center justify-between">
+                <span>{bn ? 'এই মাসে আবেদন' : 'Used this month'}</span>
+                <span className={`font-semibold ${hasThisMonthRequest ? 'text-amber-700' : 'text-[#059669]'}`}>
+                  {hasThisMonthRequest ? (bn ? 'হ্যাঁ (১/১)' : 'Yes (1/1)') : (bn ? 'না (০/১)' : 'No (0/1)')}
+                </span>
+              </li>
+              <li className="flex items-center justify-between">
+                <span>{bn ? 'উইন্ডো স্ট্যাটাস' : 'Window status'}</span>
+                <span className={`font-semibold ${windowInfo.isOpen ? 'text-[#059669]' : 'text-[#1D4ED8]'}`}>
+                  {windowInfo.isOpen ? (bn ? 'খোলা' : 'Open') : (bn ? 'বন্ধ' : 'Closed')}
+                </span>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        {/* Withdrawal Form */}
+        <section className="lg:col-span-7 bg-white rounded-3xl border border-[#E2E8F0] p-6 sm:p-7 space-y-5">
+          <h2 className="text-base font-bold text-[#0F172A]">
+            {bn ? 'উত্তোলনের আবেদন করুন' : 'Request Withdrawal'}
+          </h2>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              {(['bKash', 'Nagad'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMethod(m)}
+                  className={`h-12 rounded-xl border text-sm font-bold transition-colors ${
+                    method === m
+                      ? m === 'bKash'
+                        ? 'border-[#E2136E] bg-[#E2136E]/8 text-[#C40E5E]'
+                        : 'border-[#F04E23] bg-[#F04E23]/8 text-[#D13F18]'
+                      : 'border-[#CBD5E1] text-[#475569] hover:text-[#0F172A]'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label htmlFor="wd-phone" className="block text-xs font-semibold text-[#334155]">
+                  {bn ? `আপনার ${method} নম্বর` : `Recipient ${method} Number`}
+                </label>
+                <input
+                  id="wd-phone"
+                  type="tel"
+                  maxLength={11}
+                  value={accountNumber}
+                  onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ''))}
+                  placeholder="01XXXXXXXXX"
+                  autoComplete="tel"
+                  className="w-full h-12 px-4 rounded-xl border border-[#CBD5E1] font-mono text-sm focus:outline-none focus:border-[#1D4ED8]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="wd-amount" className="block text-xs font-semibold text-[#334155]">
+                  {bn ? 'পরিমাণ (BDT)' : 'Withdrawal Amount (BDT)'}
+                </label>
+                <input
+                  id="wd-amount"
+                  type="number"
+                  min={minWithdraw}
+                  value={amountInput}
+                  onChange={(e) => setAmountInput(e.target.value)}
+                  placeholder={`৳${minWithdraw}`}
+                  className="w-full h-12 px-4 rounded-xl border border-[#CBD5E1] font-mono text-sm focus:outline-none focus:border-[#1D4ED8]"
+                />
+              </div>
+            </div>
+
+            {amountNum > 0 && (
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 text-xs flex items-center justify-between font-mono tabular-nums">
+                <span className="text-[#475569]">
+                  {bn ? `ফি: ${formatBdt(estimatedFee)}` : `Fee: ${formatBdt(estimatedFee)}`}
+                </span>
+                <span className="font-bold text-[#059669]">
+                  {bn ? `প্রাপ্ত: ${formatBdt(netReceive)}` : `You receive: ${formatBdt(netReceive)}`}
+                </span>
+              </div>
+            )}
+
+            {formMsg && (
+              <p className={`text-xs font-semibold ${formMsg.kind === 'ok' ? 'text-[#059669]' : 'text-rose-600'}`}>
+                {formMsg.text}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={!canWithdraw || submitting}
+              className="w-full h-12 rounded-xl bg-[#059669] text-white text-sm font-semibold hover:bg-[#047857] disabled:bg-[#E2E8F0] disabled:text-[#64748B] transition-colors"
+            >
+              {submitting
+                ? bn ? 'জমা হচ্ছে...' : 'Submitting...'
+                : !windowInfo.isOpen
+                  ? bn ? `উইন্ডো বন্ধ (${windowInfo.startDay} তারিখ খুলবে)` : `Opens ${windowInfo.nextOpenLabelEn}`
+                  : hasThisMonthRequest
+                    ? bn ? 'এই মাসের আবেদন সম্পন্ন' : 'Monthly limit reached (1/1)'
+                    : bn ? 'উত্তোলনের আবেদন করুন' : 'Request Withdrawal'}
+            </button>
+          </form>
+        </section>
+      </div>
+
+      {/* Withdrawal History */}
+      <section className="bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-4">
+        <h2 className="text-base font-bold text-[#0F172A]">
+          {bn ? 'উত্তোলনের ইতিহাস' : 'Withdrawal History'}
+        </h2>
+        {withdrawals.length === 0 ? (
+          <p className="text-xs text-[#64748B] py-6 text-center">
+            {bn ? 'এখনো কোনো উত্তোলনের আবেদন নেই।' : 'No withdrawal requests yet.'}
+          </p>
+        ) : (
+          <div className="divide-y divide-[#F1F5F9]">
+            {withdrawals.map((w) => {
+              const meta = WITHDRAWAL_STATUS_LABEL[w.status] || WITHDRAWAL_STATUS_LABEL.pending;
+              return (
+                <div key={w.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div>
+                    <p className="font-semibold text-[#0F172A] text-sm">
+                      {w.method} · <span className="font-mono">{w.accountNumber}</span>
+                    </p>
+                    <p className="text-[#64748B] mt-0.5">
+                      {w.id} · {formatDateTime(w.createdAt, lang)}
+                      {w.paymentRef ? ` · Ref: ${w.paymentRef}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-4 shrink-0">
+                    <span className="font-mono font-bold text-sm tabular-nums text-[#0F172A]">
+                      {formatBdt(w.netBdt)}
+                    </span>
+                    <span className={`font-semibold ${meta.tone}`}>
+                      {bn ? meta.bn : meta.en}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+};
