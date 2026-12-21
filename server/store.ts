@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import type {
+  DbAffiliatePartner,
+  DbNotice,
   DbPartnerConfig,
   DbSettings,
   DbTransaction,
@@ -11,6 +13,15 @@ import { generateId, getDhakaNow, round2 } from './security';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'earnkoro-db.json');
+
+export const SINGLE_ADMIN_MOBILE = '01970417711';
+export const SINGLE_ADMIN_CONFIG = {
+  mobileLocal: SINGLE_ADMIN_MOBILE,
+  salt: '71f3f2795d76b0d5777b8a60757a73ff',
+  passwordHash:
+    'bd3e6dab0cffdb04db25cc7d34486f2777194ff83cb63eba28ae38fffb56d4ae5a973cded3e9e7e8aa4f708785fb9fcaaea2eda59a719ac4f7ebaa535b65a087',
+  claimedAt: '2026-12-21T00:00:00.000Z',
+};
 
 export const DEFAULT_PARTNERS: DbPartnerConfig[] = [
   {
@@ -112,7 +123,40 @@ export const DEFAULT_SETTINGS: DbSettings = {
   appNoticeBn: '',
   bkashMerchantNumber: '',
   nagadMerchantNumber: '',
+  audioCallPointsPerMin: 10,
+  videoCallPointsPerMin: 25,
+  liveStreamMaxMinutes: 60,
+  liveStreamMaxConcurrent: 5,
+  paymentGuaranteeConfirmed: false,
+  affiliateWhatsappNumber: process.env.AFFILIATE_WHATSAPP_NUMBER || '',
+  affiliateMinWithdrawBdt: 100,
 };
+
+export function createDefaultNotice(): DbNotice {
+  const nowIso = new Date().toISOString();
+  return {
+    id: 'notice_default_payment_trust',
+    title: '📢 EarnKoro — পেমেন্ট ও আস্থা নিয়ে বিশেষ নোটিশ',
+    body: [
+      'প্রিয় EarnKoro পরিবারের সদস্যরা,',
+      '',
+      'আপনাদের সময়, পরিশ্রম ও বিশ্বাস আমাদের কাছে অমূল্য। ইনশাআল্লাহ, আপনাদের সহযোগিতায় EarnKoro-কে বাংলাদেশের একটি বড় ও বিশ্বস্ত আয়ের প্ল্যাটফর্ম হিসেবে গড়ে তুলতে চাই।',
+      '',
+      'প্রতি মাসের ১০ থেকে ১৫ তারিখের মধ্যে পেমেন্ট দেওয়ার পরিকল্পনা রয়েছে। মাসে অন্তত ১০ দিন নিয়ম মেনে কাজ করলে এবং পেমেন্টের শর্ত পূরণ করলে যাচাই শেষে আপনার প্রাপ্য পেমেন্ট দেওয়া হবে।',
+      '',
+      'আমরা চাই না কোনো সৎ ব্যবহারকারী পরিশ্রম করে নিজের প্রাপ্য না পেয়ে ফিরে যান। পেমেন্টে সমস্যা হলে এডমিন সাপোর্টে জানান।',
+      '',
+      'ধন্যবাদান্তে,',
+      'EarnKoro Admin Team',
+    ].join('\n'),
+    paymentDateText: 'প্রতি মাসের ১০ থেকে ১৫ তারিখ',
+    eligibilityText: 'মাসে অন্তত ১০ দিন নিয়ম মেনে কাজ করলে এবং পেমেন্টের শর্ত পূরণ করলে যাচাই শেষে পেমেন্ট দেওয়া হবে।',
+    targetUserId: 'all',
+    published: true,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+}
 
 function createEmptyDb(): EarnKoroDatabase {
   return {
@@ -127,12 +171,28 @@ function createEmptyDb(): EarnKoroDatabase {
     withdrawals: [],
     commissions: [],
     notifications: [],
+    notices: [createDefaultNotice()],
+    deviceLogins: [],
+    posts: [],
+    postComments: [],
+    reports: [],
+    blocks: [],
+    messages: [],
+    calls: [],
+    liveStreams: [],
+    liveComments: [],
+    dismissedAlerts: [],
     partnerPostbacks: [],
     auditLogs: [],
     partners: DEFAULT_PARTNERS.map((p) => ({ ...p, supportedCountries: [...p.supportedCountries], requiredEnvVars: [...p.requiredEnvVars] })),
-    adminConfig: {},
+    adminConfig: { ...SINGLE_ADMIN_CONFIG },
     settings: { ...DEFAULT_SETTINGS },
     verifiedRevenueBdtTotal: 0,
+    affiliatePartners: [],
+    affiliateSessions: [],
+    affiliateCommissions: [],
+    affiliateWithdrawals: [],
+    affiliateMessages: [],
   };
 }
 
@@ -151,6 +211,22 @@ export function getDb(): EarnKoroDatabase {
       cachedDb = {
         ...base,
         ...parsed,
+        notices: Array.isArray(parsed.notices) ? parsed.notices : [createDefaultNotice()],
+        deviceLogins: Array.isArray(parsed.deviceLogins) ? parsed.deviceLogins : [],
+        posts: Array.isArray(parsed.posts) ? parsed.posts : [],
+        postComments: Array.isArray(parsed.postComments) ? parsed.postComments : [],
+        reports: Array.isArray(parsed.reports) ? parsed.reports : [],
+        blocks: Array.isArray(parsed.blocks) ? parsed.blocks : [],
+        messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+        calls: Array.isArray(parsed.calls) ? parsed.calls : [],
+        liveStreams: Array.isArray(parsed.liveStreams) ? parsed.liveStreams : [],
+        liveComments: Array.isArray(parsed.liveComments) ? parsed.liveComments : [],
+        dismissedAlerts: Array.isArray(parsed.dismissedAlerts) ? parsed.dismissedAlerts : [],
+        affiliatePartners: Array.isArray(parsed.affiliatePartners) ? parsed.affiliatePartners : [],
+        affiliateSessions: Array.isArray(parsed.affiliateSessions) ? parsed.affiliateSessions : [],
+        affiliateCommissions: Array.isArray(parsed.affiliateCommissions) ? parsed.affiliateCommissions : [],
+        affiliateWithdrawals: Array.isArray(parsed.affiliateWithdrawals) ? parsed.affiliateWithdrawals : [],
+        affiliateMessages: Array.isArray(parsed.affiliateMessages) ? parsed.affiliateMessages : [],
         settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
         partners: Array.isArray(parsed.partners) && parsed.partners.length > 0
           ? DEFAULT_PARTNERS.map((def) => {
@@ -158,7 +234,7 @@ export function getDb(): EarnKoroDatabase {
               return saved ? { ...def, ...saved, requiredEnvVars: def.requiredEnvVars } : { ...def };
             })
           : base.partners,
-        adminConfig: parsed.adminConfig || {},
+        adminConfig: { ...SINGLE_ADMIN_CONFIG },
       };
       return cachedDb;
     }
@@ -203,6 +279,7 @@ export function getPublicUser(user: DbUser) {
     role: user.role,
     referralCode: user.referralCode,
     referredByUid: user.referredByUid,
+    referredByAffiliateCode: user.referredByAffiliateCode || null,
     deviceId: user.deviceId,
     availablePoints: user.availablePoints,
     pendingPoints: user.pendingPoints,
@@ -213,8 +290,70 @@ export function getPublicUser(user: DbUser) {
     todayEarningsBdt: round2(todayEarningsBdt),
     coinsBalance: user.coinsBalance,
     blocked: user.blocked,
+    avatarUrl: user.avatarUrl || '',
+    bio: user.bio || '',
+    canGoLive: Boolean(user.canGoLive),
     createdAt: user.createdAt,
     lastActiveAt: user.lastActiveAt,
+    lastTaskAt: user.lastTaskAt || null,
+  };
+}
+
+export function getPublicProfileSummary(user: DbUser) {
+  return {
+    uid: user.uid,
+    name: user.name,
+    avatarUrl: user.avatarUrl || '',
+    bio: user.bio || '',
+    canGoLive: Boolean(user.canGoLive),
+    blocked: user.blocked,
+    createdAt: user.createdAt,
+  };
+}
+
+export function getConversationKey(uidA: string, uidB: string): string {
+  return [uidA, uidB].sort().join('__');
+}
+
+export function isBlockedEitherWay(db: EarnKoroDatabase, uidA: string, uidB: string): {
+  blocked: boolean;
+  byMe: boolean;
+  byOther: boolean;
+} {
+  const byMe = db.blocks.some((b) => b.blockerId === uidA && b.blockedId === uidB);
+  const byOther = db.blocks.some((b) => b.blockerId === uidB && b.blockedId === uidA);
+  return { blocked: byMe || byOther, byMe, byOther };
+}
+
+export function getMediaProviderStatus(): {
+  rtcConfigured: boolean;
+  rtcProvider: string;
+  liveConfigured: boolean;
+  liveProvider: string;
+} {
+  const hasLiveKit = Boolean(
+    process.env.LIVEKIT_URL?.trim() &&
+      process.env.LIVEKIT_API_KEY?.trim() &&
+      process.env.LIVEKIT_API_SECRET?.trim()
+  );
+  const hasAgora = Boolean(
+    process.env.AGORA_APP_ID?.trim() && process.env.AGORA_APP_CERTIFICATE?.trim()
+  );
+  const hasTurn = Boolean(
+    process.env.TURN_SERVER_URL?.trim() &&
+      process.env.TURN_SERVER_USERNAME?.trim() &&
+      process.env.TURN_SERVER_CREDENTIAL?.trim()
+  );
+  const hasMux = Boolean(process.env.MUX_TOKEN_ID?.trim() && process.env.MUX_TOKEN_SECRET?.trim());
+
+  const rtcProvider = hasLiveKit ? 'LiveKit' : hasAgora ? 'Agora' : hasTurn ? 'TURN/WebRTC' : 'none';
+  const liveProvider = hasLiveKit ? 'LiveKit' : hasAgora ? 'Agora' : hasMux ? 'Mux' : 'none';
+
+  return {
+    rtcConfigured: hasLiveKit || hasAgora || hasTurn,
+    rtcProvider,
+    liveConfigured: hasLiveKit || hasAgora || hasMux,
+    liveProvider,
   };
 }
 
@@ -301,4 +440,84 @@ export function touchTodayEarnings(user: DbUser, addedBdt: number) {
     user.todayEarningsBdt = 0;
   }
   user.todayEarningsBdt = round2(Math.max(0, user.todayEarningsBdt + addedBdt));
+}
+
+export function getPublicAffiliate(aff: DbAffiliatePartner) {
+  return {
+    id: aff.id,
+    name: aff.name,
+    mobileLocal: aff.mobileLocal,
+    mobileDisplay: aff.mobileDisplay,
+    code: aff.code,
+    commissionPct: aff.commissionPct,
+    totalCommissionBdt: round2(aff.totalCommissionBdt),
+    availableBalanceBdt: round2(aff.availableBalanceBdt),
+    reservedBalanceBdt: round2(aff.reservedBalanceBdt),
+    totalWithdrawnBdt: round2(aff.totalWithdrawnBdt),
+    active: aff.active,
+    notes: aff.notes || '',
+    createdAt: aff.createdAt,
+    lastLoginAt: aff.lastLoginAt || null,
+  };
+}
+
+/**
+ * Automatically credits 10% (or partner's configured commissionPct) to the
+ * Affiliate Partner whenever a referred EarnKoro user earns money from a task.
+ * Idempotent per (affiliateId, sourceType, sourceId).
+ */
+export function creditAffiliateCommission(
+  db: EarnKoroDatabase,
+  user: DbUser,
+  userEarnedBdt: number,
+  sourceType: 'task' | 'video' | 'partner',
+  sourceId: string
+): number {
+  const nowIso = new Date().toISOString();
+  user.lastTaskAt = nowIso;
+
+  const earned = round2(Math.max(0, userEarnedBdt));
+  if (earned <= 0) return 0;
+
+  if (!Array.isArray(db.affiliatePartners)) db.affiliatePartners = [];
+  if (!Array.isArray(db.affiliateCommissions)) db.affiliateCommissions = [];
+
+  const affiliate =
+    (user.referredByAffiliateId
+      ? db.affiliatePartners.find((a) => a.id === user.referredByAffiliateId)
+      : undefined) ||
+    (user.referredByAffiliateCode
+      ? db.affiliatePartners.find(
+          (a) => a.code.toUpperCase() === user.referredByAffiliateCode!.toUpperCase()
+        )
+      : undefined);
+
+  if (!affiliate || !affiliate.active) return 0;
+
+  // Idempotency guard so a task/video/postback can never credit twice
+  const alreadyCredited = db.affiliateCommissions.some(
+    (c) => c.affiliateId === affiliate.id && c.sourceType === sourceType && c.sourceId === sourceId
+  );
+  if (alreadyCredited) return 0;
+
+  const pct = Math.max(0, Math.min(50, affiliate.commissionPct || 10));
+  const commissionBdt = round2((earned * pct) / 100);
+  if (commissionBdt <= 0) return 0;
+
+  affiliate.totalCommissionBdt = round2(affiliate.totalCommissionBdt + commissionBdt);
+  affiliate.availableBalanceBdt = round2(affiliate.availableBalanceBdt + commissionBdt);
+
+  db.affiliateCommissions.unshift({
+    id: generateId('AFCOM'),
+    affiliateId: affiliate.id,
+    sourceUserId: user.uid,
+    sourceType,
+    sourceId,
+    userEarnedBdt: earned,
+    commissionPct: pct,
+    commissionBdt,
+    createdAt: nowIso,
+  });
+
+  return commissionBdt;
 }

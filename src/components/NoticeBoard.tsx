@@ -1,0 +1,149 @@
+import React, { useState } from 'react';
+import { Calendar, ChevronDown, ChevronUp, Megaphone, ShieldCheck } from 'lucide-react';
+import type { NoticeItem } from '../lib/api';
+import { formatDateTime, type Lang } from '../lib/i18n';
+
+interface NoticeBoardProps {
+  notices: NoticeItem[];
+  lang: Lang;
+  paymentGuaranteeConfirmed?: boolean;
+}
+
+const PREVIEW_LENGTH = 260;
+
+export const NoticeBoard: React.FC<NoticeBoardProps> = ({
+  notices,
+  lang,
+  paymentGuaranteeConfirmed = false,
+}) => {
+  const bn = lang === 'bn';
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const latest = notices[0];
+
+  const toggleExpand = (id: string) => {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  return (
+    <section
+      aria-label={bn ? 'নোটিশ বোর্ড' : 'Notice Board'}
+      className="bg-white rounded-3xl border border-[#E2E8F0] overflow-hidden"
+    >
+      <div className="bg-[#F8FAFC] border-b border-[#E2E8F0] px-5 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-[#1D4ED8] text-white flex items-center justify-center shrink-0">
+            <Megaphone className="w-4.5 h-4.5" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-sm sm:text-base font-bold text-[#0F172A] truncate">
+              {bn ? 'নোটিশ বোর্ড' : 'Notice Board'}
+            </h2>
+            <p className="text-[11px] text-[#64748B] truncate">
+              {bn ? 'অফিশিয়াল ঘোষণা ও পেমেন্ট আপডেট' : 'Official announcements & payment updates'}
+            </p>
+          </div>
+        </div>
+        {latest && (
+          <span className="text-[11px] text-[#64748B] whitespace-nowrap shrink-0 hidden sm:inline">
+            {formatDateTime(latest.updatedAt, lang)}
+          </span>
+        )}
+      </div>
+
+      <div className="p-5 sm:p-6">
+        {notices.length === 0 ? (
+          <p className="text-xs text-[#64748B] text-center py-4">
+            {bn
+              ? 'এই মুহূর্তে কোনো সক্রিয় নোটিশ নেই। নতুন ঘোষণা এখানে প্রকাশ করা হবে।'
+              : 'No active notices right now. New announcements will appear here.'}
+          </p>
+        ) : (
+          <div className="divide-y divide-[#F1F5F9]">
+            {notices.map((notice, index) => {
+              const isPersonal = notice.targetUserId !== 'all';
+              const isLong = notice.body.length > PREVIEW_LENGTH;
+              const isExpanded = Boolean(expandedIds[notice.id]);
+              const bodyToShow =
+                isLong && !isExpanded ? `${notice.body.slice(0, PREVIEW_LENGTH).trim()}…` : notice.body;
+
+              return (
+                <article
+                  key={notice.id}
+                  className={index === 0 ? 'pb-4 last:pb-0 space-y-3' : 'py-4 first:pt-0 last:pb-0 space-y-3'}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-0.5 min-w-0 flex-1">
+                      {isPersonal && (
+                        <p className="text-[11px] font-bold text-[#059669]">
+                          {bn ? 'আপনার জন্য বিশেষ নোটিশ' : 'Personal notice'}
+                        </p>
+                      )}
+                      <h3 className="text-sm sm:text-[15px] font-bold text-[#0F172A] leading-snug">
+                        {notice.title}
+                      </h3>
+                    </div>
+                  </div>
+
+                  <p className="text-[13px] sm:text-sm text-[#334155] leading-relaxed whitespace-pre-line">
+                    {bodyToShow}
+                  </p>
+
+                  {isLong && (
+                    <button
+                      type="button"
+                      onClick={() => toggleExpand(notice.id)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline"
+                    >
+                      {isExpanded ? (
+                        <>
+                          {bn ? 'সংক্ষেপে দেখুন' : 'Show less'}
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        </>
+                      ) : (
+                        <>
+                          {bn ? 'বিস্তারিত দেখুন' : 'Read more'}
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        </>
+                      )}
+                    </button>
+                  )}
+
+                  {(notice.paymentDateText || notice.eligibilityText) && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1 text-xs">
+                      {notice.paymentDateText && (
+                        <div className="flex items-start gap-2 text-[#1E3A8A]">
+                          <Calendar className="w-3.5 h-3.5 text-[#1D4ED8] mt-0.5 shrink-0" />
+                          <span>
+                            <span className="font-semibold">{bn ? 'পেমেন্টের তারিখ:' : 'Payment:'}</span>{' '}
+                            {notice.paymentDateText}
+                          </span>
+                        </div>
+                      )}
+                      {notice.eligibilityText && (
+                        <div className="flex items-start gap-2 text-[#065F46]">
+                          <ShieldCheck className="w-3.5 h-3.5 text-[#059669] mt-0.5 shrink-0" />
+                          <span>
+                            <span className="font-semibold">{bn ? 'শর্ত:' : 'Eligibility:'}</span>{' '}
+                            {notice.eligibilityText}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        {!paymentGuaranteeConfirmed && (
+          <p className="mt-4 pt-3 border-t border-[#F1F5F9] text-[11px] text-[#64748B]">
+            {bn
+              ? 'বি.দ্র.: পেমেন্টের সময় ও যোগ্যতার শর্ত যাচাই সাপেক্ষে প্রযোজ্য।'
+              : 'Note: Payment timing and eligibility are subject to verification and platform rules.'}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+};

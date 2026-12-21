@@ -2,13 +2,22 @@
 
 let userBearerToken: string | null = null;
 let adminBearerToken: string | null = null;
+let affiliateBearerToken: string | null = null;
 
 export function setUserToken(token: string | null) {
   userBearerToken = token;
 }
 
+export function getUserToken(): string | null {
+  return userBearerToken;
+}
+
 export function setAdminToken(token: string | null) {
   adminBearerToken = token;
+}
+
+export function setAffiliateToken(token: string | null) {
+  affiliateBearerToken = token;
 }
 
 export class ApiError extends Error {
@@ -24,7 +33,7 @@ export class ApiError extends Error {
 async function request<T>(
   path: string,
   options: RequestInit = {},
-  mode: 'user' | 'admin' | 'public' = 'user'
+  mode: 'user' | 'admin' | 'affiliate' | 'public' = 'user'
 ): Promise<T> {
   const headers: Record<string, string> = {
     'X-Requested-With': 'EarnKoro',
@@ -33,7 +42,14 @@ async function request<T>(
   if (options.body && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }
-  const token = mode === 'admin' ? adminBearerToken : mode === 'user' ? userBearerToken : null;
+  const token =
+    mode === 'admin'
+      ? adminBearerToken
+      : mode === 'affiliate'
+        ? affiliateBearerToken
+        : mode === 'user'
+          ? userBearerToken
+          : null;
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
@@ -80,8 +96,117 @@ export interface ServerUser {
   todayEarningsBdt: number;
   coinsBalance: number;
   blocked: boolean;
+  avatarUrl?: string;
+  bio?: string;
+  canGoLive?: boolean;
   createdAt: string;
   lastActiveAt: string;
+}
+
+export interface PublicProfileSummary {
+  uid: string;
+  name: string;
+  avatarUrl: string;
+  bio: string;
+  canGoLive: boolean;
+  blocked: boolean;
+  createdAt: string;
+  blockedByMe?: boolean;
+  blockedByOther?: boolean;
+}
+
+export interface SocialPostItem {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorAvatar: string;
+  content: string;
+  mediaType: 'none' | 'image' | 'video';
+  mediaDataUrl: string;
+  mediaMime: string;
+  likesCount: number;
+  likedByMe: boolean;
+  commentsCount: number;
+  shareCount: number;
+  isMine: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PostCommentItem {
+  id: string;
+  postId: string;
+  authorId: string;
+  authorName: string;
+  authorAvatar: string;
+  content: string;
+  isMine: boolean;
+  createdAt: string;
+}
+
+export interface ConversationItem {
+  otherUser: PublicProfileSummary;
+  lastMessage: { text: string; createdAt: string; fromMe: boolean };
+  unreadCount: number;
+  blockedByMe: boolean;
+  blockedByOther: boolean;
+}
+
+export interface ChatMessageItem {
+  id: string;
+  senderId: string;
+  recipientId: string;
+  text: string;
+  imageDataUrl: string;
+  fromMe: boolean;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface CallItem {
+  id: string;
+  callerId: string;
+  receiverId: string;
+  callType: 'audio' | 'video';
+  ratePointsPerMin: number;
+  status: 'ringing' | 'answered' | 'ended' | 'missed' | 'rejected' | 'cancelled' | 'failed';
+  startedAt: string;
+  answeredAt?: string;
+  endedAt?: string;
+  durationSeconds: number;
+  pointsCharged: number;
+  billed: boolean;
+  endReason?: string;
+  direction?: 'outgoing' | 'incoming';
+  otherName?: string;
+  callerName?: string;
+  callerAvatar?: string;
+  pointsChargedToMe?: number;
+}
+
+export interface LiveStreamItem {
+  id: string;
+  hostId: string;
+  hostName: string;
+  hostAvatar: string;
+  title: string;
+  description: string;
+  status: 'live' | 'ended' | 'ended_by_admin';
+  viewerCount: number;
+  maxViewers: number;
+  isHost: boolean;
+  startedAt: string;
+  endedAt: string | null;
+  endReason: string;
+}
+
+export interface LiveCommentItem {
+  id: string;
+  streamId: string;
+  authorId: string;
+  authorName: string;
+  content: string;
+  createdAt: string;
 }
 
 export interface PublicSettings {
@@ -99,6 +224,11 @@ export interface PublicSettings {
   appNoticeBn: string;
   bkashMerchantNumber: string;
   nagadMerchantNumber: string;
+  audioCallPointsPerMin?: number;
+  videoCallPointsPerMin?: number;
+  liveStreamMaxMinutes?: number;
+  liveStreamMaxConcurrent?: number;
+  paymentGuaranteeConfirmed?: boolean;
 }
 
 export interface WithdrawalWindowInfo {
@@ -198,6 +328,20 @@ export interface NotificationItem {
   createdAt: string;
 }
 
+export interface NoticeItem {
+  id: string;
+  title: string;
+  body: string;
+  paymentDateText: string;
+  eligibilityText: string;
+  targetUserId: string; // 'all' or specific uid
+  targetUserName?: string;
+  targetUserMobile?: string;
+  published: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface PartnerItem {
   id: string;
   name: string;
@@ -210,6 +354,81 @@ export interface PartnerItem {
   postbackUrlHint: string;
   notes: string;
   surveys: unknown[];
+}
+
+export interface AffiliatePartner {
+  id: string;
+  name: string;
+  mobileLocal: string;
+  mobileDisplay: string;
+  code: string;
+  commissionPct: number;
+  totalCommissionBdt: number;
+  availableBalanceBdt: number;
+  reservedBalanceBdt: number;
+  totalWithdrawnBdt: number;
+  active: boolean;
+  notes?: string;
+  createdAt: string;
+  lastLoginAt: string | null;
+  totalMembers?: number;
+  activeMembers?: number;
+  inactiveMembers?: number;
+  unreadMessages?: number;
+}
+
+export interface AffiliateMemberItem {
+  uid: string;
+  name: string;
+  mobile: string;
+  joinedAt: string;
+  lastTaskAt: string | null;
+  totalEarnedBdt: number;
+  status: 'active' | 'inactive';
+}
+
+export interface AffiliateCommissionItem {
+  id: string;
+  affiliateId: string;
+  affiliateName?: string;
+  affiliateCode?: string;
+  sourceUserId: string;
+  sourceUserName?: string;
+  sourceUserMobile?: string;
+  sourceType: 'task' | 'video' | 'partner';
+  sourceId: string;
+  userEarnedBdt: number;
+  commissionPct: number;
+  commissionBdt: number;
+  createdAt: string;
+}
+
+export interface AffiliateWithdrawalItem {
+  id: string;
+  affiliateId: string;
+  affiliateName?: string;
+  affiliateCode?: string;
+  affiliateMobile?: string;
+  method: 'bKash' | 'Nagad' | 'Rocket';
+  accountNumber: string;
+  amountBdt: number;
+  status: 'pending' | 'under_review' | 'paid' | 'rejected';
+  paymentRef?: string;
+  adminNote?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AffiliateMessageItem {
+  id: string;
+  affiliateId: string;
+  affiliateName?: string;
+  affiliateCode?: string;
+  sender: 'affiliate' | 'admin';
+  text: string;
+  readByAdmin: boolean;
+  readByAffiliate: boolean;
+  createdAt: string;
 }
 
 export const api = {
@@ -226,7 +445,7 @@ export const api = {
   register: (body: { name: string; mobile: string; password: string; referralCode?: string; deviceId?: string }) =>
     request<{ user: ServerUser; token: string }>('/api/auth/register', { method: 'POST', body: JSON.stringify(body) }, 'public'),
 
-  login: (body: { mobile: string; password: string }) =>
+  login: (body: { mobile: string; password: string; deviceId?: string }) =>
     request<{ user: ServerUser; token: string }>('/api/auth/login', { method: 'POST', body: JSON.stringify(body) }, 'public'),
 
   migrateLocal: (body: { name: string; mobile: string; city: string; deviceId: string; password: string }) =>
@@ -260,6 +479,7 @@ export const api = {
       notifications: NotificationItem[];
       unreadCount: number;
       activePartnerCount: number;
+      notices: NoticeItem[];
     }>('/api/dashboard', {}, 'user'),
 
   tasks: (params?: { category?: string; type?: string }) => {
@@ -376,9 +596,6 @@ export const api = {
       authenticated: boolean;
     }>('/api/admin/status', {}, 'admin'),
 
-  adminSetup: (body: { mobile: string; password: string }) =>
-    request<{ ok: boolean; token: string }>('/api/admin/setup', { method: 'POST', body: JSON.stringify(body) }, 'public'),
-
   adminLogin: (body: { mobile: string; password: string }) =>
     request<{ ok: boolean; token: string }>('/api/admin/login', { method: 'POST', body: JSON.stringify(body) }, 'public'),
 
@@ -431,12 +648,26 @@ export const api = {
       transactions: TransactionItem[];
       auditLogs: { id: string; actorId: string; action: string; target: string; details: string; createdAt: string }[];
       fraudFlags: {
-        duplicateDevices: { deviceId: string; userIds: string[] }[];
+        duplicateDevices: {
+          deviceId: string;
+          userIds: string[];
+          lastSeenAt?: string;
+          accounts?: {
+            uid: string;
+            name: string;
+            mobileLocal: string;
+            blocked: boolean;
+            createdAt: string;
+            lastLoginAt: string;
+            loginTimes: string[];
+          }[];
+        }[];
         blockedUsers: { uid: string; name: string; mobileLocal: string }[];
         rejectedSubmissions: number;
         reversedPostbacks: number;
       };
       settings: PublicSettings & { platformExpensesBdt: number };
+      notices: NoticeItem[];
       withdrawalWindow: WithdrawalWindowInfo;
     }>('/api/admin/overview', {}, 'admin'),
 
@@ -481,4 +712,421 @@ export const api = {
 
   adminSendNotification: (body: { userId: string; title: string; body: string; kind: string }) =>
     request<{ ok: boolean }>('/api/admin/notifications', { method: 'POST', body: JSON.stringify(body) }, 'admin'),
+
+  adminCreateNotice: (body: {
+    title: string;
+    body: string;
+    paymentDateText: string;
+    eligibilityText: string;
+    targetUserId: string;
+    published: boolean;
+  }) => request<{ notice: NoticeItem }>('/api/admin/notices', { method: 'POST', body: JSON.stringify(body) }, 'admin'),
+
+  adminUpdateNotice: (
+    noticeId: string,
+    body: Partial<{
+      title: string;
+      body: string;
+      paymentDateText: string;
+      eligibilityText: string;
+      targetUserId: string;
+      published: boolean;
+    }>
+  ) => request<{ notice: NoticeItem }>(`/api/admin/notices/${encodeURIComponent(noticeId)}`, { method: 'PATCH', body: JSON.stringify(body) }, 'admin'),
+
+  adminDeleteNotice: (noticeId: string) =>
+    request<{ ok: boolean }>(`/api/admin/notices/${encodeURIComponent(noticeId)}`, { method: 'DELETE' }, 'admin'),
+
+  // Social Home Feed, Profiles, Blocks & Reports
+  posts: (params?: { limit?: number; offset?: number; authorId?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.limit) q.set('limit', String(params.limit));
+    if (params?.offset) q.set('offset', String(params.offset));
+    if (params?.authorId) q.set('authorId', params.authorId);
+    const suffix = q.toString() ? `?${q.toString()}` : '';
+    return request<{ posts: SocialPostItem[]; total: number; hasMore: boolean }>(`/api/posts${suffix}`, {}, 'user');
+  },
+
+  createPost: (body: { content: string; mediaDataUrl?: string; mediaMime?: string; mediaName?: string }) =>
+    request<{ post: SocialPostItem }>('/api/posts', { method: 'POST', body: JSON.stringify(body) }, 'user'),
+
+  editPost: (postId: string, content: string) =>
+    request<{ post: SocialPostItem }>(`/api/posts/${encodeURIComponent(postId)}`, { method: 'PATCH', body: JSON.stringify({ content }) }, 'user'),
+
+  deletePost: (postId: string) =>
+    request<{ ok: boolean }>(`/api/posts/${encodeURIComponent(postId)}`, { method: 'DELETE' }, 'user'),
+
+  togglePostLike: (postId: string) =>
+    request<{ likesCount: number; likedByMe: boolean }>(`/api/posts/${encodeURIComponent(postId)}/like`, { method: 'POST' }, 'user'),
+
+  sharePost: (postId: string) =>
+    request<{ shareCount: number }>(`/api/posts/${encodeURIComponent(postId)}/share`, { method: 'POST' }, 'user'),
+
+  postComments: (postId: string) =>
+    request<{ comments: PostCommentItem[] }>(`/api/posts/${encodeURIComponent(postId)}/comments`, {}, 'user'),
+
+  addPostComment: (postId: string, content: string) =>
+    request<{ comment: PostCommentItem }>(`/api/posts/${encodeURIComponent(postId)}/comments`, { method: 'POST', body: JSON.stringify({ content }) }, 'user'),
+
+  deletePostComment: (commentId: string) =>
+    request<{ ok: boolean }>(`/api/comments/${encodeURIComponent(commentId)}`, { method: 'DELETE' }, 'user'),
+
+  userDirectory: (q = '') =>
+    request<{ users: PublicProfileSummary[] }>(`/api/users/directory?q=${encodeURIComponent(q)}`, {}, 'user'),
+
+  userProfile: (uid: string) =>
+    request<{
+      profile: PublicProfileSummary;
+      isMe: boolean;
+      blockedByMe: boolean;
+      blockedByOther: boolean;
+      posts: SocialPostItem[];
+    }>(`/api/users/${encodeURIComponent(uid)}/profile`, {}, 'user'),
+
+  updateProfileMedia: (body: { bio?: string; avatarDataUrl?: string; avatarMime?: string; avatarName?: string; clearAvatar?: boolean }) =>
+    request<{ user: ServerUser }>('/api/auth/profile-media', { method: 'PATCH', body: JSON.stringify(body) }, 'user'),
+
+  blockUser: (uid: string) =>
+    request<{ ok: boolean; blocked: boolean }>(`/api/blocks/${encodeURIComponent(uid)}`, { method: 'POST' }, 'user'),
+
+  unblockUser: (uid: string) =>
+    request<{ ok: boolean; blocked: boolean }>(`/api/blocks/${encodeURIComponent(uid)}`, { method: 'DELETE' }, 'user'),
+
+  submitReport: (body: { targetType: 'post' | 'user' | 'live'; targetId: string; reason: string }) =>
+    request<{ ok: boolean; reportId: string }>('/api/reports', { method: 'POST', body: JSON.stringify(body) }, 'user'),
+
+  // Private Messaging
+  unreadMessagesCount: () =>
+    request<{ count: number }>('/api/messages/unread-count', {}, 'user'),
+
+  conversations: () =>
+    request<{ conversations: ConversationItem[] }>('/api/messages/conversations', {}, 'user'),
+
+  chatMessages: (otherUid: string) =>
+    request<{
+      otherUser: PublicProfileSummary;
+      blockedByMe: boolean;
+      blockedByOther: boolean;
+      messages: ChatMessageItem[];
+    }>(`/api/messages/${encodeURIComponent(otherUid)}`, {}, 'user'),
+
+  sendMessage: (otherUid: string, body: { text: string; imageDataUrl?: string; imageMime?: string; imageName?: string }) =>
+    request<{ message: ChatMessageItem }>(`/api/messages/${encodeURIComponent(otherUid)}`, { method: 'POST', body: JSON.stringify(body) }, 'user'),
+
+  // Point-Based Calls
+  callConfig: () =>
+    request<{
+      audioCallPointsPerMin: number;
+      videoCallPointsPerMin: number;
+      rtcConfigured: boolean;
+      rtcProvider: string;
+      liveConfigured: boolean;
+      liveProvider: string;
+    }>('/api/calls/config', {}, 'user'),
+
+  callHistory: () =>
+    request<{ calls: CallItem[] }>('/api/calls/history', {}, 'user'),
+
+  initiateCall: (body: { receiverId: string; callType: 'audio' | 'video'; confirmedRate: boolean }) =>
+    request<{ call: CallItem }>('/api/calls/initiate', { method: 'POST', body: JSON.stringify(body) }, 'user'),
+
+  answerCall: (callId: string) =>
+    request<{ call: CallItem }>(`/api/calls/${encodeURIComponent(callId)}/answer`, { method: 'POST' }, 'user'),
+
+  rejectCall: (callId: string) =>
+    request<{ call: CallItem }>(`/api/calls/${encodeURIComponent(callId)}/reject`, { method: 'POST' }, 'user'),
+
+  cancelCall: (callId: string) =>
+    request<{ call: CallItem }>(`/api/calls/${encodeURIComponent(callId)}/cancel`, { method: 'POST' }, 'user'),
+
+  tickCall: (callId: string) =>
+    request<{
+      status: string;
+      durationSeconds: number;
+      pointsUsed: number;
+      callerRemainingPoints?: number;
+      lowBalance: boolean;
+      mustEnd: boolean;
+    }>(`/api/calls/${encodeURIComponent(callId)}/tick`, { method: 'POST' }, 'user'),
+
+  endCall: (callId: string, reason = 'hangup') =>
+    request<{
+      call: CallItem;
+      durationSeconds: number;
+      pointsCharged: number;
+      callerRemainingPoints: number;
+    }>(`/api/calls/${encodeURIComponent(callId)}/end`, { method: 'POST', body: JSON.stringify({ reason }) }, 'user'),
+
+  // Live Streaming
+  liveStreams: () =>
+    request<{
+      liveConfigured: boolean;
+      liveProvider: string;
+      canGoLive: boolean;
+      maxMinutes: number;
+      maxConcurrent: number;
+      streams: LiveStreamItem[];
+    }>('/api/live', {}, 'user'),
+
+  startLive: (body: { title: string; description: string }) =>
+    request<{ stream: LiveStreamItem }>('/api/live/start', { method: 'POST', body: JSON.stringify(body) }, 'user'),
+
+  joinLive: (streamId: string) =>
+    request<{ stream: LiveStreamItem }>(`/api/live/${encodeURIComponent(streamId)}/join`, { method: 'POST' }, 'user'),
+
+  leaveLive: (streamId: string) =>
+    request<{ ok: boolean }>(`/api/live/${encodeURIComponent(streamId)}/leave`, { method: 'POST' }, 'user'),
+
+  endLive: (streamId: string) =>
+    request<{ ok: boolean }>(`/api/live/${encodeURIComponent(streamId)}/end`, { method: 'POST' }, 'user'),
+
+  liveComments: (streamId: string) =>
+    request<{ comments: LiveCommentItem[] }>(`/api/live/${encodeURIComponent(streamId)}/comments`, {}, 'user'),
+
+  addLiveComment: (streamId: string, content: string) =>
+    request<{ comment: LiveCommentItem }>(`/api/live/${encodeURIComponent(streamId)}/comments`, { method: 'POST', body: JSON.stringify({ content }) }, 'user'),
+
+  // Admin Social, Calls, Live & Reports Moderation
+  adminSocialOverview: () =>
+    request<{
+      posts: {
+        id: string;
+        authorId: string;
+        authorName: string;
+        authorMobile: string;
+        content: string;
+        mediaType: string;
+        likesCount: number;
+        commentsCount: number;
+        removedByAdmin: boolean;
+        createdAt: string;
+      }[];
+      comments: {
+        id: string;
+        postId: string;
+        authorId: string;
+        authorName: string;
+        content: string;
+        removedByAdmin?: boolean;
+        createdAt: string;
+      }[];
+      reports: {
+        id: string;
+        reporterId: string;
+        reporterName: string;
+        targetType: 'post' | 'user' | 'live';
+        targetId: string;
+        reason: string;
+        status: 'open' | 'resolved' | 'dismissed';
+        adminNote?: string;
+        createdAt: string;
+      }[];
+      calls: (CallItem & { callerName: string; receiverName: string })[];
+      callTransactions: TransactionItem[];
+      liveStreams: {
+        id: string;
+        hostId: string;
+        hostName: string;
+        title: string;
+        status: string;
+        viewerCount: number;
+        maxViewers: number;
+        startedAt: string;
+        endedAt?: string;
+      }[];
+      mediaStatus: {
+        rtcConfigured: boolean;
+        rtcProvider: string;
+        liveConfigured: boolean;
+        liveProvider: string;
+      };
+      socialSettings: {
+        audioCallPointsPerMin: number;
+        videoCallPointsPerMin: number;
+        liveStreamMaxMinutes: number;
+        liveStreamMaxConcurrent: number;
+        paymentGuaranteeConfirmed: boolean;
+      };
+      dismissedAlerts: string[];
+    }>('/api/admin/social-overview', {}, 'admin'),
+
+  adminRemovePost: (postId: string) =>
+    request<{ ok: boolean }>(`/api/admin/posts/${encodeURIComponent(postId)}`, { method: 'DELETE' }, 'admin'),
+
+  adminRemoveComment: (commentId: string) =>
+    request<{ ok: boolean }>(`/api/admin/comments/${encodeURIComponent(commentId)}`, { method: 'DELETE' }, 'admin'),
+
+  adminUpdateReport: (reportId: string, body: { status: 'open' | 'resolved' | 'dismissed'; adminNote?: string }) =>
+    request<{ report: unknown }>(`/api/admin/reports/${encodeURIComponent(reportId)}`, { method: 'PATCH', body: JSON.stringify(body) }, 'admin'),
+
+  adminSetLivePermission: (uid: string, canGoLive: boolean) =>
+    request<{ user: ServerUser }>(`/api/admin/users/${encodeURIComponent(uid)}/live-permission`, { method: 'PATCH', body: JSON.stringify({ canGoLive }) }, 'admin'),
+
+  adminEndLive: (streamId: string, reason = '') =>
+    request<{ ok: boolean }>(`/api/admin/live/${encodeURIComponent(streamId)}/end`, { method: 'POST', body: JSON.stringify({ reason }) }, 'admin'),
+
+  adminDismissAlert: (deviceId: string) =>
+    request<{ ok: boolean }>('/api/admin/alerts/dismiss', { method: 'POST', body: JSON.stringify({ deviceId }) }, 'admin'),
+
+  adminUpdateSocialSettings: (body: {
+    audioCallPointsPerMin?: number;
+    videoCallPointsPerMin?: number;
+    liveStreamMaxMinutes?: number;
+    liveStreamMaxConcurrent?: number;
+    paymentGuaranteeConfirmed?: boolean;
+  }) => request<{ socialSettings: unknown }>('/api/admin/social-settings', { method: 'PATCH', body: JSON.stringify(body) }, 'admin'),
+
+  // Affiliate Partner App API (Login only — max 10 admin-created partners)
+  affiliateLogin: (body: { mobile: string; password: string }) =>
+    request<{ affiliate: AffiliatePartner; token: string }>(
+      '/api/affiliate/login',
+      { method: 'POST', body: JSON.stringify(body) },
+      'public'
+    ),
+
+  affiliateLogout: () =>
+    request<{ ok: boolean }>('/api/affiliate/logout', { method: 'POST' }, 'affiliate'),
+
+  affiliateMe: () =>
+    request<{ affiliate: AffiliatePartner; whatsappNumber: string; minWithdrawBdt: number }>(
+      '/api/affiliate/me',
+      {},
+      'affiliate'
+    ),
+
+  affiliateDashboard: () =>
+    request<{
+      affiliate: AffiliatePartner;
+      referralLink: string;
+      stats: {
+        totalMembers: number;
+        activeMembers: number;
+        inactiveMembers: number;
+        totalCommissionBdt: number;
+        availableBalanceBdt: number;
+        reservedBalanceBdt: number;
+        totalWithdrawnBdt: number;
+        commissionPct: number;
+      };
+      recentCommissions: AffiliateCommissionItem[];
+      whatsappNumber: string;
+      minWithdrawBdt: number;
+      unreadAdminReplies: number;
+    }>('/api/affiliate/dashboard', {}, 'affiliate'),
+
+  affiliateMembers: (params?: { q?: string; status?: 'all' | 'active' | 'inactive' }) => {
+    const q = new URLSearchParams();
+    if (params?.q) q.set('q', params.q);
+    if (params?.status && params.status !== 'all') q.set('status', params.status);
+    const suffix = q.toString() ? `?${q.toString()}` : '';
+    return request<{
+      members: AffiliateMemberItem[];
+      counts: { total: number; active: number; inactive: number };
+    }>(`/api/affiliate/members${suffix}`, {}, 'affiliate');
+  },
+
+  affiliateWithdrawals: () =>
+    request<{
+      affiliate: AffiliatePartner;
+      minWithdrawBdt: number;
+      withdrawals: AffiliateWithdrawalItem[];
+    }>('/api/affiliate/withdrawals', {}, 'affiliate'),
+
+  affiliateRequestWithdrawal: (body: {
+    method: 'bKash' | 'Nagad' | 'Rocket';
+    accountNumber: string;
+    amountBdt: number;
+  }) =>
+    request<{ withdrawal: AffiliateWithdrawalItem; affiliate: AffiliatePartner }>(
+      '/api/affiliate/withdrawals',
+      { method: 'POST', body: JSON.stringify(body) },
+      'affiliate'
+    ),
+
+  affiliateSupport: () =>
+    request<{ whatsappNumber: string; messages: AffiliateMessageItem[] }>(
+      '/api/affiliate/support',
+      {},
+      'affiliate'
+    ),
+
+  affiliateSendSupportMessage: (text: string) =>
+    request<{ message: AffiliateMessageItem }>(
+      '/api/affiliate/support/messages',
+      { method: 'POST', body: JSON.stringify({ text }) },
+      'affiliate'
+    ),
+
+  // Admin Affiliate Management
+  adminAffiliates: () =>
+    request<{
+      partners: AffiliatePartner[];
+      maxPartners: number;
+      withdrawals: AffiliateWithdrawalItem[];
+      messages: AffiliateMessageItem[];
+      commissions: AffiliateCommissionItem[];
+      settings: { affiliateWhatsappNumber: string; affiliateMinWithdrawBdt: number };
+    }>('/api/admin/affiliates', {}, 'admin'),
+
+  adminCreateAffiliate: (body: {
+    name: string;
+    mobile: string;
+    code: string;
+    password: string;
+    commissionPct?: number;
+    notes?: string;
+  }) =>
+    request<{ partner: AffiliatePartner }>(
+      '/api/admin/affiliates',
+      { method: 'POST', body: JSON.stringify(body) },
+      'admin'
+    ),
+
+  adminUpdateAffiliate: (
+    id: string,
+    body: {
+      name?: string;
+      mobile?: string;
+      code?: string;
+      commissionPct?: number;
+      active?: boolean;
+      notes?: string;
+      newPassword?: string;
+    }
+  ) =>
+    request<{ partner: AffiliatePartner }>(
+      `/api/admin/affiliates/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(body) },
+      'admin'
+    ),
+
+  adminDeleteAffiliate: (id: string) =>
+    request<{ ok: boolean }>(`/api/admin/affiliates/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'admin'),
+
+  adminUpdateAffiliateWithdrawal: (
+    wid: string,
+    body: { status: 'under_review' | 'paid' | 'rejected'; paymentRef?: string; adminNote?: string }
+  ) =>
+    request<{ withdrawal: AffiliateWithdrawalItem }>(
+      `/api/admin/affiliates/withdrawals/${encodeURIComponent(wid)}`,
+      { method: 'PATCH', body: JSON.stringify(body) },
+      'admin'
+    ),
+
+  adminReplyAffiliate: (id: string, text: string) =>
+    request<{ message: AffiliateMessageItem }>(
+      `/api/admin/affiliates/${encodeURIComponent(id)}/reply`,
+      { method: 'POST', body: JSON.stringify({ text }) },
+      'admin'
+    ),
+
+  adminUpdateAffiliateSettings: (body: {
+    affiliateWhatsappNumber?: string;
+    affiliateMinWithdrawBdt?: number;
+  }) =>
+    request<{ settings: { affiliateWhatsappNumber: string; affiliateMinWithdrawBdt: number } }>(
+      '/api/admin/affiliates/settings',
+      { method: 'PATCH', body: JSON.stringify(body) },
+      'admin'
+    ),
 };

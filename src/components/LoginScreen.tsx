@@ -10,11 +10,13 @@ type AuthStep = 'mobile' | 'password' | 'create' | 'forgot';
 interface LoginScreenProps {
   onSuccess: (user: ServerUser) => void;
   onSecretAdminTrigger?: () => void;
+  onNavigatePath?: (path: '/terms' | '/privacy' | '/') => void;
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   onSuccess,
   onSecretAdminTrigger,
+  onNavigatePath,
 }) => {
   const tapCountRef = useRef(0);
   const tapTimerRef = useRef<number | null>(null);
@@ -79,13 +81,23 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     e.preventDefault();
     setError('');
     setNotice('');
-    if (!password) {
+    const cleanMobile = normalizeBdMobile(mobile);
+    const cleanPassword = password.trim();
+    if (!cleanMobile) {
+      setError('Enter a valid Mobile Number (+880 1XXXXXXXXX)');
+      return;
+    }
+    if (!cleanPassword) {
       setError('Enter your password');
       return;
     }
     setSubmitting(true);
     try {
-      const res = await api.login({ mobile, password });
+      const res = await api.login({
+        mobile: cleanMobile,
+        password: cleanPassword,
+        deviceId: getOrCreateDeviceId(),
+      });
       setUserToken(res.token);
       onSuccess(res.user);
     } catch (err) {
@@ -99,12 +111,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     e.preventDefault();
     setError('');
     setNotice('');
+    const cleanMobile = normalizeBdMobile(newMobile) || newMobile.trim();
+    const cleanPassword = newPassword.trim();
     setSubmitting(true);
     try {
       const res = await api.register({
         name: newName,
-        mobile: newMobile,
-        password: newPassword,
+        mobile: cleanMobile,
+        password: cleanPassword,
         referralCode: newReferral.trim() || undefined,
         deviceId: getOrCreateDeviceId(),
       });
@@ -118,8 +132,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4">
-      <div className="w-full max-w-[420px] bg-white rounded-[28px] border border-[#E2E8F0] shadow-sm px-8 py-10 sm:px-10 sm:py-11">
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
+      <div className="flex-1 flex items-center justify-center p-4">
+        <div className="w-full max-w-[420px] bg-white rounded-[28px] border border-[#E2E8F0] shadow-sm px-8 py-10 sm:px-10 sm:py-11">
         <div className="flex justify-center mb-5">
           <div onClick={handleLogoTap} className="cursor-default select-none">
             <EarnKoroLogo size={38} />
@@ -410,7 +425,38 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             </button>
           </div>
         )}
+        </div>
       </div>
+
+      <footer className="border-t border-[#E2E8F0] bg-white py-4 px-4">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-4 text-xs text-[#475569] font-semibold">
+          <a
+            href="/terms"
+            onClick={(e) => {
+              if (onNavigatePath) {
+                e.preventDefault();
+                onNavigatePath('/terms');
+              }
+            }}
+            className="hover:text-[#1D4ED8] transition-colors whitespace-nowrap"
+          >
+            Terms of Service
+          </a>
+          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+          <a
+            href="/privacy"
+            onClick={(e) => {
+              if (onNavigatePath) {
+                e.preventDefault();
+                onNavigatePath('/privacy');
+              }
+            }}
+            className="hover:text-[#1D4ED8] transition-colors whitespace-nowrap"
+          >
+            Privacy Policy
+          </a>
+        </div>
+      </footer>
     </div>
   );
 };

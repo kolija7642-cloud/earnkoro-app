@@ -1,27 +1,37 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
+  Award,
   Ban,
   Bell,
   CheckCircle2,
   ClipboardCheck,
   Database,
   Download,
+  Edit3,
+  Eye,
+  EyeOff,
   FileSpreadsheet,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Menu,
+  MessageSquare,
+  Phone,
   Plus,
+  Radio,
   Search,
   Settings,
   ShieldAlert,
+  Smartphone,
   Trash2,
   Users,
   Wallet,
   X,
 } from 'lucide-react';
 import { EarnKoroLogo } from './EarnKoroLogo';
-import { api, setAdminToken, type PartnerItem, type ServerUser, type TaskItem, type TransactionItem, type WithdrawalItem, type WithdrawalWindowInfo } from '../lib/api';
+import { AdminAffiliatesSection } from './admin/AdminAffiliatesSection';
+import { api, setAdminToken, type CallItem, type NoticeItem, type PartnerItem, type ServerUser, type TaskItem, type TransactionItem, type WithdrawalItem, type WithdrawalWindowInfo } from '../lib/api';
 import { formatBdt, formatDateTime, formatPts } from '../lib/i18n';
 
 interface AdminPanelProps {
@@ -36,6 +46,10 @@ type AdminSection =
   | 'submissions'
   | 'partners'
   | 'withdrawals'
+  | 'social'
+  | 'media'
+  | 'notices'
+  | 'affiliates'
   | 'notifications'
   | 'reports'
   | 'settings';
@@ -46,7 +60,11 @@ const NAV_ITEMS: { id: AdminSection; label: string; icon: React.ElementType }[] 
   { id: 'tasks', label: 'Tasks & Videos', icon: Plus },
   { id: 'submissions', label: 'Submissions', icon: ClipboardCheck },
   { id: 'partners', label: 'Survey & Offerwalls', icon: Activity },
+  { id: 'affiliates', label: 'Affiliates (10)', icon: Award },
   { id: 'withdrawals', label: 'Withdrawals', icon: Wallet },
+  { id: 'social', label: 'Social & Reports', icon: MessageSquare },
+  { id: 'media', label: 'Calls & Live', icon: Radio },
+  { id: 'notices', label: 'Notice Board', icon: Megaphone },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'reports', label: 'Reports & Fraud', icon: ShieldAlert },
   { id: 'settings', label: 'Settings', icon: Settings },
@@ -108,7 +126,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
   const [transactions, setTransactions] = useState<TransactionItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<{ id: string; actorId: string; action: string; target: string; details: string; createdAt: string }[]>([]);
   const [fraudFlags, setFraudFlags] = useState<{
-    duplicateDevices: { deviceId: string; userIds: string[] }[];
+    duplicateDevices: {
+      deviceId: string;
+      userIds: string[];
+      lastSeenAt?: string;
+      accounts?: {
+        uid: string;
+        name: string;
+        mobileLocal: string;
+        blocked: boolean;
+        createdAt: string;
+        lastLoginAt: string;
+        loginTimes: string[];
+      }[];
+    }[];
     blockedUsers: { uid: string; name: string; mobileLocal: string }[];
     rejectedSubmissions: number;
     reversedPostbacks: number;
@@ -156,19 +187,114 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
 
   // Notification Form
   const [notifForm, setNotifForm] = useState({ userId: 'all', title: '', body: '', kind: 'info' });
+
+  // Notice Board State & Form
+  const [notices, setNotices] = useState<NoticeItem[]>([]);
+  const [editingNoticeId, setEditingNoticeId] = useState<string | null>(null);
+  const [noticeForm, setNoticeForm] = useState({
+    title: '',
+    body: '',
+    paymentDateText: 'প্রতি মাসের ১০ থেকে ১৫ তারিখ',
+    eligibilityText: 'মাসে অন্তত ১০ দিন নিয়ম মেনে কাজ করলে এবং পেমেন্টের শর্ত পূরণ করলে যাচাই শেষে পেমেন্ট দেওয়া হবে।',
+    targetUserId: 'all',
+    published: true,
+  });
+
   const [paymentRefs, setPaymentRefs] = useState<Record<string, string>>({});
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
 
-  const flash = (msg: string) => {
+  // Multiple Accounts Monitoring modals
+  const [noticeTargetUser, setNoticeTargetUser] = useState<{ uid: string; name: string; mobileLocal: string } | null>(null);
+  const [directNoticeTitle, setDirectNoticeTitle] = useState('Multiple Accounts Warning');
+  const [directNoticeBody, setDirectNoticeBody] = useState(
+    'আমাদের সিস্টেমে একই ডিভাইস থেকে একাধিক অ্যাকাউন্ট লগইন দেখা গেছে। অনুগ্রহ করে EarnKoro-র নিয়ম অনুযায়ী একটি ডিভাইসে একটি অ্যাকাউন্ট ব্যবহার করুন। কোনো প্রশ্ন থাকলে এডমিন সাপোর্টে যোগাযোগ করুন।'
+  );
+  const [suspendTargetUser, setSuspendTargetUser] = useState<{ uid: string; name: string; mobileLocal: string } | null>(null);
+  const [suspendReason, setSuspendReason] = useState('Multiple accounts detected on same device');
+
+  // Social Moderation, Calls & Live Admin state
+  const [socialData, setSocialData] = useState<{
+    posts: {
+      id: string;
+      authorId: string;
+      authorName: string;
+      authorMobile: string;
+      content: string;
+      mediaType: string;
+      likesCount: number;
+      commentsCount: number;
+      removedByAdmin: boolean;
+      createdAt: string;
+    }[];
+    comments: {
+      id: string;
+      postId: string;
+      authorId: string;
+      authorName: string;
+      content: string;
+      removedByAdmin?: boolean;
+      createdAt: string;
+    }[];
+    reports: {
+      id: string;
+      reporterId: string;
+      reporterName: string;
+      targetType: 'post' | 'user' | 'live';
+      targetId: string;
+      reason: string;
+      status: 'open' | 'resolved' | 'dismissed';
+      adminNote?: string;
+      createdAt: string;
+    }[];
+    calls: (CallItem & { callerName: string; receiverName: string })[];
+    callTransactions: TransactionItem[];
+    liveStreams: {
+      id: string;
+      hostId: string;
+      hostName: string;
+      title: string;
+      status: string;
+      viewerCount: number;
+      maxViewers: number;
+      startedAt: string;
+      endedAt?: string;
+    }[];
+    mediaStatus: {
+      rtcConfigured: boolean;
+      rtcProvider: string;
+      liveConfigured: boolean;
+      liveProvider: string;
+    };
+  }>({
+    posts: [],
+    comments: [],
+    reports: [],
+    calls: [],
+    callTransactions: [],
+    liveStreams: [],
+    mediaStatus: { rtcConfigured: false, rtcProvider: 'none', liveConfigured: false, liveProvider: 'none' },
+  });
+  const [socialSettingsForm, setSocialSettingsForm] = useState({
+    audioCallPointsPerMin: 10,
+    videoCallPointsPerMin: 25,
+    liveStreamMaxMinutes: 60,
+    liveStreamMaxConcurrent: 5,
+    paymentGuaranteeConfirmed: false,
+  });
+
+  const flash = useCallback((msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast(null), 2600);
-  };
+  }, []);
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const data = await api.adminOverview();
+      const [data, socialRes] = await Promise.all([
+        api.adminOverview(),
+        api.adminSocialOverview().catch(() => null),
+      ]);
       setStats(data.stats);
       setUsers(data.users);
       setTasks(data.tasks);
@@ -178,6 +304,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
       setTransactions(data.transactions);
       setAuditLogs(data.auditLogs);
       setFraudFlags(data.fraudFlags);
+      setNotices(Array.isArray(data.notices) ? data.notices : []);
       setWindowInfo(data.withdrawalWindow);
       setSettingsForm({
         conversionPointsPer10Bdt: data.settings.conversionPointsPer10Bdt,
@@ -196,6 +323,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
         bkashMerchantNumber: data.settings.bkashMerchantNumber,
         nagadMerchantNumber: data.settings.nagadMerchantNumber,
       });
+      if (socialRes) {
+        setSocialData({
+          posts: socialRes.posts,
+          comments: socialRes.comments,
+          reports: socialRes.reports,
+          calls: socialRes.calls,
+          callTransactions: socialRes.callTransactions,
+          liveStreams: socialRes.liveStreams,
+          mediaStatus: socialRes.mediaStatus,
+        });
+        setSocialSettingsForm(socialRes.socialSettings);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load admin data.');
     } finally {
@@ -291,6 +430,141 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
       await loadOverview();
     } catch (err) {
       flash(err instanceof Error ? err.message : 'Failed to send notification.');
+    }
+  };
+
+  const resetNoticeForm = () => {
+    setEditingNoticeId(null);
+    setNoticeForm({
+      title: '',
+      body: '',
+      paymentDateText: 'প্রতি মাসের ১০ থেকে ১৫ তারিখ',
+      eligibilityText: 'মাসে অন্তত ১০ দিন নিয়ম মেনে কাজ করলে এবং পেমেন্টের শর্ত পূরণ করলে যাচাই শেষে পেমেন্ট দেওয়া হবে।',
+      targetUserId: 'all',
+      published: true,
+    });
+  };
+
+  const handleSaveNotice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      if (editingNoticeId) {
+        await api.adminUpdateNotice(editingNoticeId, noticeForm);
+        flash('Notice updated on Notice Board.');
+      } else {
+        await api.adminCreateNotice(noticeForm);
+        flash(noticeForm.published ? 'Notice published to Notice Board.' : 'Notice saved as hidden draft.');
+      }
+      resetNoticeForm();
+      await loadOverview();
+      onDataChanged();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Failed to save notice.');
+    }
+  };
+
+  const handleStartEditNotice = (notice: NoticeItem) => {
+    setEditingNoticeId(notice.id);
+    setNoticeForm({
+      title: notice.title,
+      body: notice.body,
+      paymentDateText: notice.paymentDateText || '',
+      eligibilityText: notice.eligibilityText || '',
+      targetUserId: notice.targetUserId || 'all',
+      published: notice.published,
+    });
+  };
+
+  const handleToggleNoticePublished = async (notice: NoticeItem) => {
+    try {
+      await api.adminUpdateNotice(notice.id, { published: !notice.published });
+      flash(!notice.published ? 'Notice published.' : 'Notice turned off.');
+      await loadOverview();
+      onDataChanged();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Failed to update notice status.');
+    }
+  };
+
+  const handleDeleteNotice = async (noticeId: string) => {
+    try {
+      await api.adminDeleteNotice(noticeId);
+      if (editingNoticeId === noticeId) resetNoticeForm();
+      flash('Notice deleted.');
+      await loadOverview();
+      onDataChanged();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Failed to delete notice.');
+    }
+  };
+
+  const multipleAccountUserIds = new Set<string>();
+  for (const grp of fraudFlags.duplicateDevices) {
+    for (const uid of grp.userIds) multipleAccountUserIds.add(uid);
+  }
+
+  const handleOpenSendNotice = (target: { uid: string; name: string; mobileLocal: string }) => {
+    setNoticeTargetUser(target);
+    setDirectNoticeTitle('Multiple Accounts Warning');
+    setDirectNoticeBody(
+      'আমাদের সিস্টেমে একই ডিভাইস থেকে একাধিক অ্যাকাউন্ট লগইন দেখা গেছে। অনুগ্রহ করে EarnKoro-র নিয়ম অনুযায়ী একটি ডিভাইসে একটি অ্যাকাউন্ট ব্যবহার করুন। কোনো প্রশ্ন থাকলে এডমিন সাপোর্টে যোগাযোগ করুন।'
+    );
+  };
+
+  const handleSubmitDirectNotice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!noticeTargetUser) return;
+    try {
+      await api.adminCreateNotice({
+        title: directNoticeTitle.trim(),
+        body: directNoticeBody.trim(),
+        paymentDateText: '',
+        eligibilityText: '',
+        targetUserId: noticeTargetUser.uid,
+        published: true,
+      });
+      await api.adminSendNotification({
+        userId: noticeTargetUser.uid,
+        title: directNoticeTitle.trim(),
+        body: directNoticeBody.trim(),
+        kind: 'warning',
+      });
+      flash(`Notice sent to ${noticeTargetUser.name}.`);
+      setNoticeTargetUser(null);
+      await loadOverview();
+      onDataChanged();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Failed to send notice.');
+    }
+  };
+
+  const handleConfirmSuspend = async () => {
+    if (!suspendTargetUser) return;
+    try {
+      await api.adminUpdateUser(suspendTargetUser.uid, {
+        blocked: true,
+        note: suspendReason.trim() || 'Suspended by admin',
+      });
+      flash(`${suspendTargetUser.name} suspended.`);
+      setSuspendTargetUser(null);
+      await loadOverview();
+      onDataChanged();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Failed to suspend account.');
+    }
+  };
+
+  const handleReactivateUser = async (target: { uid: string; name: string }) => {
+    try {
+      await api.adminUpdateUser(target.uid, {
+        blocked: false,
+        note: 'Reactivated by admin',
+      });
+      flash(`${target.name} reactivated.`);
+      await loadOverview();
+      onDataChanged();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Failed to reactivate account.');
     }
   };
 
@@ -478,6 +752,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                               <td className="py-3 px-4">
                                 <p className="font-semibold text-[#0F172A]">{u.name}</p>
                                 <p className="font-mono text-[11px] text-[#64748B]">{u.mobileLocal}</p>
+                                {multipleAccountUserIds.has(u.uid) && (
+                                  <p className="text-[11px] font-bold text-rose-600 mt-0.5">
+                                    Multiple Accounts Detected
+                                  </p>
+                                )}
                               </td>
                               <td className="py-3 px-4 capitalize">
                                 <select
@@ -502,15 +781,29 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                               <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
                                 <button
                                   type="button"
-                                  onClick={async () => {
-                                    await api.adminUpdateUser(u.uid, { blocked: !u.blocked });
-                                    flash(u.blocked ? 'User unblocked.' : 'User blocked.');
-                                    await loadOverview();
+                                  onClick={() => handleOpenSendNotice({ uid: u.uid, name: u.name, mobileLocal: u.mobileLocal })}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#BFDBFE] text-[#1D4ED8] text-[11px] font-semibold hover:bg-[#EFF6FF]"
+                                >
+                                  <Megaphone className="w-3 h-3" />
+                                  Send Notice
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (u.blocked) {
+                                      void handleReactivateUser({ uid: u.uid, name: u.name });
+                                    } else {
+                                      setSuspendTargetUser({ uid: u.uid, name: u.name, mobileLocal: u.mobileLocal });
+                                    }
                                   }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] text-[11px] font-semibold"
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold ${
+                                    u.blocked
+                                      ? 'border-[#A7F3D0] text-[#059669] hover:bg-[#ECFDF5]'
+                                      : 'border-rose-200 text-rose-600 hover:bg-rose-50'
+                                  }`}
                                 >
                                   <Ban className="w-3 h-3" />
-                                  {u.blocked ? 'Unblock' : 'Block'}
+                                  {u.blocked ? 'Reactivate' : 'Suspend'}
                                 </button>
                                 <button
                                   type="button"
@@ -892,6 +1185,593 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                 </div>
               )}
 
+              {/* SOCIAL & REPORTS MODERATION */}
+              {section === 'social' && (
+                <div className="space-y-6 text-xs">
+                  {/* Reports Queue */}
+                  <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-sm font-bold text-[#0F172A]">
+                        User / Post / Live Reports ({socialData.reports.length})
+                      </h2>
+                      <span className="text-[11px] font-semibold text-rose-600">
+                        {socialData.reports.filter((r) => r.status === 'open').length} open
+                      </span>
+                    </div>
+                    {socialData.reports.length === 0 ? (
+                      <p className="py-6 text-center text-[#64748B]">No reports submitted yet.</p>
+                    ) : (
+                      <div className="divide-y divide-[#F1F5F9]">
+                        {socialData.reports.map((r) => (
+                          <div key={r.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                            <div className="space-y-0.5 min-w-0 flex-1">
+                              <p className="font-bold text-[#0F172A] capitalize">
+                                {r.targetType} report · <span className="font-mono text-[#64748B]">{r.targetId}</span>
+                              </p>
+                              <p className="text-[#334155]">{r.reason}</p>
+                              <p className="text-[11px] text-[#64748B]">
+                                By {r.reporterName} · {formatDateTime(r.createdAt, 'en')} · Status: <span className="font-semibold capitalize">{r.status}</span>
+                              </p>
+                            </div>
+                            {r.status === 'open' && (
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await api.adminUpdateReport(r.id, { status: 'resolved' });
+                                    flash('Report marked resolved.');
+                                    await loadOverview();
+                                  }}
+                                  className="px-3 h-8 rounded-lg bg-[#059669] text-white font-semibold"
+                                >
+                                  Resolve
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await api.adminUpdateReport(r.id, { status: 'dismissed' });
+                                    flash('Report dismissed.');
+                                    await loadOverview();
+                                  }}
+                                  className="px-3 h-8 rounded-lg border border-[#CBD5E1] text-[#334155] font-semibold"
+                                >
+                                  Dismiss
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Posts Moderation */}
+                  <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
+                    <h2 className="text-sm font-bold text-[#0F172A]">
+                      Social Posts ({socialData.posts.length})
+                    </h2>
+                    {socialData.posts.length === 0 ? (
+                      <p className="py-6 text-center text-[#64748B]">No posts created yet.</p>
+                    ) : (
+                      <div className="divide-y divide-[#F1F5F9] max-h-96 overflow-y-auto">
+                        {socialData.posts.map((p) => (
+                          <div key={p.id} className="py-3 flex flex-wrap items-start justify-between gap-3">
+                            <div className="space-y-0.5 min-w-0 flex-1">
+                              <p className="font-bold text-[#0F172A]">
+                                {p.authorName} <span className="font-mono text-[11px] font-normal text-[#64748B]">({p.authorMobile})</span>
+                              </p>
+                              <p className="text-[#334155] line-clamp-2">{p.content || `[${p.mediaType}]`}</p>
+                              <p className="text-[11px] text-[#64748B]">
+                                {formatDateTime(p.createdAt, 'en')} · {p.likesCount} likes · {p.commentsCount} comments
+                                {p.removedByAdmin ? ' · REMOVED' : ''}
+                              </p>
+                            </div>
+                            {!p.removedByAdmin && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await api.adminRemovePost(p.id);
+                                  flash('Post removed.');
+                                  await loadOverview();
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg bg-rose-50 text-rose-700 font-semibold hover:bg-rose-100 shrink-0"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Comments Moderation */}
+                  <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
+                    <h2 className="text-sm font-bold text-[#0F172A]">
+                      Comments ({socialData.comments.length})
+                    </h2>
+                    {socialData.comments.length === 0 ? (
+                      <p className="py-6 text-center text-[#64748B]">No comments yet.</p>
+                    ) : (
+                      <div className="divide-y divide-[#F1F5F9] max-h-72 overflow-y-auto">
+                        {socialData.comments.map((c) => (
+                          <div key={c.id} className="py-2.5 flex items-center justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <p className="font-semibold text-[#0F172A]">
+                                {c.authorName}: <span className="font-normal text-[#334155]">{c.content}</span>
+                              </p>
+                              <p className="text-[10px] text-[#64748B]">{formatDateTime(c.createdAt, 'en')}</p>
+                            </div>
+                            {!c.removedByAdmin && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await api.adminRemoveComment(c.id);
+                                  flash('Comment removed.');
+                                  await loadOverview();
+                                }}
+                                className="px-2.5 h-7 rounded-lg bg-rose-50 text-rose-700 font-semibold shrink-0"
+                              >
+                                Delete
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* CALLS, LIVE STREAMING & VERIFICATION SETTINGS */}
+              {section === 'media' && (
+                <div className="space-y-6 text-xs">
+                  {/* Provider Status */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className={`rounded-2xl border p-5 space-y-1 ${socialData.mediaStatus.rtcConfigured ? 'bg-[#ECFDF5] border-[#A7F3D0]' : 'bg-amber-50 border-amber-200'}`}>
+                      <p className="font-bold text-[#0F172A] flex items-center gap-2">
+                        <Phone className="w-4 h-4" />
+                        Audio / Video Calling Provider
+                      </p>
+                      <p className="text-[#334155]">
+                        {socialData.mediaStatus.rtcConfigured
+                          ? `Configured (${socialData.mediaStatus.rtcProvider})`
+                          : 'Not configured — set LIVEKIT_URL/API_KEY/API_SECRET, AGORA_APP_ID, or TURN_SERVER_URL in .env. Calls stay safely disabled (0 points charged).'}
+                      </p>
+                    </div>
+                    <div className={`rounded-2xl border p-5 space-y-1 ${socialData.mediaStatus.liveConfigured ? 'bg-[#ECFDF5] border-[#A7F3D0]' : 'bg-amber-50 border-amber-200'}`}>
+                      <p className="font-bold text-[#0F172A] flex items-center gap-2">
+                        <Radio className="w-4 h-4" />
+                        Live Streaming Provider
+                      </p>
+                      <p className="text-[#334155]">
+                        {socialData.mediaStatus.liveConfigured
+                          ? `Configured (${socialData.mediaStatus.liveProvider})`
+                          : 'Not configured — set LIVEKIT_*, AGORA_*, or MUX_* keys in .env. Going live stays safely disabled until configured.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Call Rates, Live Limits & Payment Guarantee Toggle */}
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      try {
+                        await api.adminUpdateSocialSettings(socialSettingsForm);
+                        flash('Call, Live & Notice settings saved.');
+                        await loadOverview();
+                        onDataChanged();
+                      } catch (err) {
+                        flash(err instanceof Error ? err.message : 'Failed to save settings.');
+                      }
+                    }}
+                    className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4"
+                  >
+                    <h2 className="text-sm font-bold text-[#0F172A]">Call Point Rates, Live Limits & Notice Board Verification</h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <div>
+                        <label className="block font-semibold text-[#334155] mb-1">Audio Call (pts/min)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={socialSettingsForm.audioCallPointsPerMin}
+                          onChange={(e) => setSocialSettingsForm({ ...socialSettingsForm, audioCallPointsPerMin: Number(e.target.value) })}
+                          className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-[#334155] mb-1">Video Call (pts/min)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={socialSettingsForm.videoCallPointsPerMin}
+                          onChange={(e) => setSocialSettingsForm({ ...socialSettingsForm, videoCallPointsPerMin: Number(e.target.value) })}
+                          className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-[#334155] mb-1">Live Max Minutes</label>
+                        <input
+                          type="number"
+                          min={5}
+                          max={240}
+                          value={socialSettingsForm.liveStreamMaxMinutes}
+                          onChange={(e) => setSocialSettingsForm({ ...socialSettingsForm, liveStreamMaxMinutes: Number(e.target.value) })}
+                          className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-[#334155] mb-1">Max Concurrent Lives</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={50}
+                          value={socialSettingsForm.liveStreamMaxConcurrent}
+                          onChange={(e) => setSocialSettingsForm({ ...socialSettingsForm, liveStreamMaxConcurrent: Number(e.target.value) })}
+                          className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                        />
+                      </div>
+                    </div>
+                    <label className="inline-flex items-center gap-2 font-semibold text-[#334155] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={socialSettingsForm.paymentGuaranteeConfirmed}
+                        onChange={(e) => setSocialSettingsForm({ ...socialSettingsForm, paymentGuaranteeConfirmed: e.target.checked })}
+                        className="w-4 h-4 accent-[#059669]"
+                      />
+                      Confirm payment guarantee wording on Notice Board (OFF by default — shows verification disclaimer)
+                    </label>
+                    <div>
+                      <button
+                        type="submit"
+                        className="px-5 h-10 rounded-lg bg-[#059669] hover:bg-[#047857] text-white font-semibold"
+                      >
+                        Save Call & Live Settings
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* User Live Streaming Permissions */}
+                  <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
+                    <h2 className="text-sm font-bold text-[#0F172A]">Live Streaming Permissions</h2>
+                    <div className="divide-y divide-[#F1F5F9] max-h-64 overflow-y-auto">
+                      {users.map((u) => (
+                        <div key={u.uid} className="py-2.5 flex items-center justify-between gap-3">
+                          <div>
+                            <p className="font-semibold text-[#0F172A]">{u.name}</p>
+                            <p className="font-mono text-[11px] text-[#64748B]">{u.mobileLocal}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await api.adminSetLivePermission(u.uid, !u.canGoLive);
+                              flash(`Live permission ${!u.canGoLive ? 'granted' : 'revoked'} for ${u.name}.`);
+                              await loadOverview();
+                            }}
+                            className={`px-3 h-8 rounded-lg font-semibold ${
+                              u.canGoLive
+                                ? 'bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]'
+                                : 'bg-[#F8FAFC] text-[#475569] border border-[#CBD5E1]'
+                            }`}
+                          >
+                            {u.canGoLive ? 'Can Go Live (ON)' : 'Grant Live (OFF)'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Active & Past Live Streams */}
+                  <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
+                    <h2 className="text-sm font-bold text-[#0F172A]">Live Streams ({socialData.liveStreams.length})</h2>
+                    {socialData.liveStreams.length === 0 ? (
+                      <p className="py-4 text-center text-[#64748B]">No live streams recorded yet.</p>
+                    ) : (
+                      <div className="divide-y divide-[#F1F5F9]">
+                        {socialData.liveStreams.map((s) => (
+                          <div key={s.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <p className="font-bold text-[#0F172A]">{s.title}</p>
+                              <p className="text-[11px] text-[#64748B]">
+                                Host: {s.hostName} · Viewers: {s.viewerCount} (max {s.maxViewers}) · Status: {s.status}
+                              </p>
+                            </div>
+                            {s.status === 'live' && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await api.adminEndLive(s.id, 'Ended by admin moderation');
+                                  flash('Live stream ended.');
+                                  await loadOverview();
+                                }}
+                                className="px-3 h-8 rounded-lg bg-rose-600 text-white font-semibold"
+                              >
+                                Force End
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Call History & Call Charge Transactions */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
+                      <h2 className="text-sm font-bold text-[#0F172A]">Call History ({socialData.calls.length})</h2>
+                      {socialData.calls.length === 0 ? (
+                        <p className="py-4 text-center text-[#64748B]">No calls recorded yet.</p>
+                      ) : (
+                        <div className="divide-y divide-[#F1F5F9] max-h-72 overflow-y-auto">
+                          {socialData.calls.map((c) => (
+                            <div key={c.id} className="py-2.5 flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="font-semibold text-[#0F172A] truncate">
+                                  {c.callerName} → {c.receiverName} ({c.callType})
+                                </p>
+                                <p className="text-[11px] text-[#64748B]">
+                                  {c.status} · {c.durationSeconds}s · {formatDateTime(c.startedAt, 'en')}
+                                </p>
+                              </div>
+                              <span className="font-mono font-bold text-[#1D4ED8] shrink-0">
+                                {c.pointsCharged} pts
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
+                      <h2 className="text-sm font-bold text-[#0F172A]">Call Point Transactions ({socialData.callTransactions.length})</h2>
+                      {socialData.callTransactions.length === 0 ? (
+                        <p className="py-4 text-center text-[#64748B]">No call deductions yet.</p>
+                      ) : (
+                        <div className="divide-y divide-[#F1F5F9] max-h-72 overflow-y-auto">
+                          {socialData.callTransactions.map((tx) => (
+                            <div key={tx.id} className="py-2.5 flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="font-semibold text-[#0F172A] truncate">{tx.note}</p>
+                                <p className="text-[11px] text-[#64748B]">{formatDateTime(tx.createdAt, 'en')}</p>
+                              </div>
+                              <span className="font-mono font-bold text-rose-600 shrink-0">
+                                {tx.pointsDelta} pts
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* NOTICE BOARD */}
+              {section === 'notices' && (
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                  <form
+                    onSubmit={handleSaveNotice}
+                    className="xl:col-span-5 bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-3.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-sm font-bold text-[#0F172A]">
+                        {editingNoticeId ? 'নোটিশ সম্পাদনা করুন (Edit Notice)' : 'নতুন নোটিশ লিখুন (New Notice)'}
+                      </h2>
+                      {editingNoticeId && (
+                        <button
+                          type="button"
+                          onClick={resetNoticeForm}
+                          className="text-[11px] font-semibold text-[#64748B] hover:text-[#0F172A]"
+                        >
+                          Cancel edit
+                        </button>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-[#334155] mb-1">
+                        প্রাপক (Target Audience)
+                      </label>
+                      <select
+                        value={noticeForm.targetUserId}
+                        onChange={(e) => setNoticeForm({ ...noticeForm, targetUserId: e.target.value })}
+                        className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white"
+                      >
+                        <option value="all">সব ব্যবহারকারী (All Users)</option>
+                        {users.map((u) => (
+                          <option key={u.uid} value={u.uid}>
+                            {u.name} ({u.mobileLocal})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-[#334155] mb-1">
+                        শিরোনাম (Notice Title)
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={noticeForm.title}
+                        onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })}
+                        placeholder="📢 EarnKoro — পেমেন্ট ও আস্থা নিয়ে বিশেষ নোটিশ"
+                        className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-[#334155] mb-1">
+                        নোটিশের বার্তা (Message)
+                      </label>
+                      <textarea
+                        rows={7}
+                        required
+                        value={noticeForm.body}
+                        onChange={(e) => setNoticeForm({ ...noticeForm, body: e.target.value })}
+                        placeholder="এখানে বিস্তারিত নোটিশ লিখুন..."
+                        className="w-full p-3 rounded-lg border border-[#CBD5E1] leading-relaxed"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-[#334155] mb-1">
+                        পেমেন্টের তারিখ (Payment Date)
+                      </label>
+                      <input
+                        type="text"
+                        value={noticeForm.paymentDateText}
+                        onChange={(e) => setNoticeForm({ ...noticeForm, paymentDateText: e.target.value })}
+                        placeholder="প্রতি মাসের ১০ থেকে ১৫ তারিখ"
+                        className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-[#334155] mb-1">
+                        যোগ্যতার শর্ত (Eligibility Conditions)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={noticeForm.eligibilityText}
+                        onChange={(e) => setNoticeForm({ ...noticeForm, eligibilityText: e.target.value })}
+                        placeholder="মাসে অন্তত ১০ দিন নিয়ম মেনে কাজ করলে..."
+                        className="w-full p-3 rounded-lg border border-[#CBD5E1]"
+                      />
+                    </div>
+
+                    <label className="inline-flex items-center gap-2 font-semibold text-[#334155] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={noticeForm.published}
+                        onChange={(e) => setNoticeForm({ ...noticeForm, published: e.target.checked })}
+                        className="w-4 h-4 accent-[#059669]"
+                      />
+                      এখনই প্রকাশ করুন (Publish immediately on Notice Board)
+                    </label>
+
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="submit"
+                        className="inline-flex items-center gap-2 px-5 h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        {editingNoticeId ? 'Update Notice' : 'Save & Publish'}
+                      </button>
+                      {editingNoticeId && (
+                        <button
+                          type="button"
+                          onClick={resetNoticeForm}
+                          className="px-4 h-10 rounded-lg border border-[#CBD5E1] text-[#334155] font-semibold hover:bg-[#F8FAFC]"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                  </form>
+
+                  <div className="xl:col-span-7 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-sm font-bold text-[#0F172A]">
+                        Notice Board List ({notices.length})
+                      </h2>
+                      <span className="text-[11px] text-[#64748B]">
+                        Latest published notice appears first on user dashboard
+                      </span>
+                    </div>
+
+                    {notices.length === 0 ? (
+                      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-8 text-center text-xs text-[#64748B]">
+                        No notices yet. Create your first notice using the form.
+                      </div>
+                    ) : (
+                      notices.map((n) => (
+                        <div
+                          key={n.id}
+                          className={`bg-white rounded-2xl border p-5 space-y-3 text-xs ${
+                            n.published ? 'border-[#BFDBFE]' : 'border-[#E2E8F0] opacity-80'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="space-y-1 min-w-0 flex-1">
+                              <h3 className="text-sm font-bold text-[#0F172A] leading-snug">{n.title}</h3>
+                              <p className="text-[11px] text-[#64748B]">
+                                Target:{' '}
+                                <span className="font-semibold text-[#334155]">
+                                  {n.targetUserId === 'all'
+                                    ? 'সব ব্যবহারকারী (All Users)'
+                                    : `${n.targetUserName || 'User'} (${n.targetUserMobile || n.targetUserId})`}
+                                </span>
+                                {' · '}
+                                Updated {formatDateTime(n.updatedAt, 'en')}
+                              </p>
+                            </div>
+                            <span
+                              className={`text-[11px] font-bold shrink-0 ${
+                                n.published ? 'text-[#059669]' : 'text-amber-700'
+                              }`}
+                            >
+                              {n.published ? 'Published (ON)' : 'Hidden (OFF)'}
+                            </span>
+                          </div>
+
+                          <p className="text-[#334155] leading-relaxed whitespace-pre-line">{n.body}</p>
+
+                          {(n.paymentDateText || n.eligibilityText) && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[11px]">
+                              {n.paymentDateText && (
+                                <div className="rounded-lg bg-[#EFF6FF] px-3 py-2 text-[#1E3A8A]">
+                                  <span className="font-bold">Payment Date: </span>
+                                  {n.paymentDateText}
+                                </div>
+                              )}
+                              {n.eligibilityText && (
+                                <div className="rounded-lg bg-[#ECFDF5] px-3 py-2 text-[#065F46]">
+                                  <span className="font-bold">Eligibility: </span>
+                                  {n.eligibilityText}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F1F5F9]">
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditNotice(n)}
+                              className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg bg-[#EFF6FF] text-[#1D4ED8] font-semibold hover:bg-[#DBEAFE]"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleNoticePublished(n)}
+                              className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-lg font-semibold ${
+                                n.published
+                                  ? 'bg-amber-50 text-amber-800 hover:bg-amber-100'
+                                  : 'bg-[#ECFDF5] text-[#059669] hover:bg-[#D1FAE5]'
+                              }`}
+                            >
+                              {n.published ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                              {n.published ? 'Turn OFF' : 'Publish ON'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteNotice(n.id)}
+                              className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg bg-rose-50 text-rose-700 font-semibold hover:bg-rose-100 ml-auto"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* NOTIFICATIONS */}
               {section === 'notifications' && (
                 <form onSubmit={handleSendNotification} className="max-w-lg bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-3">
@@ -950,6 +1830,166 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                     </div>
                   </div>
 
+                  {/* Multiple Accounts Monitoring */}
+                  <div className="bg-white rounded-2xl border border-rose-200 p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                          <Smartphone className="w-4.5 h-4.5" />
+                        </div>
+                        <div>
+                          <h2 className="text-sm font-bold text-[#0F172A]">
+                            Multiple Accounts Monitoring
+                          </h2>
+                          <p className="text-[11px] text-[#64748B]">
+                            Same device ID only · IP address is never used · No automatic suspension
+                          </p>
+                        </div>
+                      </div>
+                      <span className={`text-xs font-bold ${fraudFlags.duplicateDevices.length > 0 ? 'text-rose-600' : 'text-[#059669]'}`}>
+                        {fraudFlags.duplicateDevices.length > 0
+                          ? `${fraudFlags.duplicateDevices.length} device(s) flagged`
+                          : 'No duplicate devices'}
+                      </span>
+                    </div>
+
+                    {fraudFlags.duplicateDevices.length === 0 ? (
+                      <p className="text-xs text-[#64748B] py-6 text-center">
+                        No multiple accounts detected on any device.
+                      </p>
+                    ) : (
+                      <div className="space-y-4">
+                        {fraudFlags.duplicateDevices.map((group) => {
+                          const accounts = group.accounts && group.accounts.length > 0
+                            ? group.accounts
+                            : group.userIds.map((uid) => {
+                                const found = users.find((u) => u.uid === uid);
+                                return {
+                                  uid,
+                                  name: found?.name || 'User',
+                                  mobileLocal: found?.mobileLocal || '',
+                                  blocked: Boolean(found?.blocked),
+                                  createdAt: found?.createdAt || '',
+                                  lastLoginAt: found?.lastActiveAt || '',
+                                  loginTimes: found?.lastActiveAt ? [found.lastActiveAt] : [],
+                                };
+                              });
+
+                          return (
+                            <div
+                              key={group.deviceId}
+                              className="rounded-xl border border-rose-200 bg-rose-50/30 p-4 space-y-3 text-xs"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="space-y-0.5">
+                                  <p className="font-bold text-rose-600">
+                                    Multiple Accounts Detected ({accounts.length} accounts)
+                                  </p>
+                                  <p className="font-mono text-[11px] text-[#475569]">
+                                    Device ID: {group.deviceId}
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  {group.lastSeenAt && (
+                                    <span className="text-[11px] text-[#64748B]">
+                                      Last login: {formatDateTime(group.lastSeenAt, 'en')}
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      try {
+                                        await api.adminDismissAlert(group.deviceId);
+                                        flash('False alert dismissed.');
+                                        await loadOverview();
+                                      } catch (err) {
+                                        flash(err instanceof Error ? err.message : 'Failed to dismiss alert.');
+                                      }
+                                    }}
+                                    className="px-2.5 h-7 rounded-lg border border-[#CBD5E1] bg-white text-[11px] font-semibold text-[#334155] hover:bg-[#F8FAFC]"
+                                  >
+                                    Dismiss Alert
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="divide-y divide-rose-100 bg-white rounded-lg border border-rose-100 overflow-hidden">
+                                {accounts.map((acc) => (
+                                  <div
+                                    key={acc.uid}
+                                    className="p-3.5 flex flex-wrap items-start justify-between gap-3"
+                                  >
+                                    <div className="space-y-1 min-w-0">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <span className="font-bold text-[#0F172A]">{acc.name}</span>
+                                        <span className="font-mono text-[11px] text-[#64748B]">{acc.mobileLocal}</span>
+                                        <span className="text-[11px] font-bold text-rose-600">
+                                          Multiple Accounts Detected
+                                        </span>
+                                        {acc.blocked && (
+                                          <span className="text-[11px] font-bold text-rose-700">
+                                            (Suspended)
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="text-[11px] text-[#475569] space-y-0.5">
+                                        <p>
+                                          Last login:{' '}
+                                          <span className="font-mono font-medium">
+                                            {acc.lastLoginAt ? formatDateTime(acc.lastLoginAt, 'en') : '—'}
+                                          </span>
+                                        </p>
+                                        {acc.loginTimes && acc.loginTimes.length > 1 && (
+                                          <p className="text-[#64748B]">
+                                            Recent logins:{' '}
+                                            {acc.loginTimes
+                                              .slice(0, 3)
+                                              .map((t) => formatDateTime(t, 'en'))
+                                              .join(' · ')}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleOpenSendNotice(acc)}
+                                        className="inline-flex items-center gap-1 px-3 h-8 rounded-lg bg-[#EFF6FF] text-[#1D4ED8] font-semibold hover:bg-[#DBEAFE]"
+                                      >
+                                        <Megaphone className="w-3.5 h-3.5" />
+                                        Send Notice
+                                      </button>
+                                      {acc.blocked ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleReactivateUser(acc)}
+                                          className="inline-flex items-center gap-1 px-3 h-8 rounded-lg bg-[#ECFDF5] text-[#059669] font-semibold hover:bg-[#D1FAE5]"
+                                        >
+                                          <CheckCircle2 className="w-3.5 h-3.5" />
+                                          Reactivate
+                                        </button>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => setSuspendTargetUser(acc)}
+                                          className="inline-flex items-center gap-1 px-3 h-8 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700"
+                                        >
+                                          <Ban className="w-3.5 h-3.5" />
+                                          Suspend
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
                   <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
                     <h2 className="text-sm font-bold">Audit Logs ({auditLogs.length})</h2>
                     <div className="divide-y divide-[#F1F5F9] max-h-80 overflow-y-auto text-xs">
@@ -986,6 +2026,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                     </div>
                   </div>
                 </div>
+              )}
+
+              {/* AFFILIATE PARTNERS (MAX 10) */}
+              {section === 'affiliates' && (
+                <AdminAffiliatesSection onToast={flash} />
               )}
 
               {/* SETTINGS */}
@@ -1130,6 +2175,119 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
           )}
         </main>
       </div>
+
+      {/* Direct User Notice Modal */}
+      {noticeTargetUser && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setNoticeTargetUser(null)}
+        >
+          <form
+            onSubmit={handleSubmitDirectNotice}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4 shadow-2xl text-xs"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-[#0F172A]">Send Notice</h3>
+                <p className="text-[11px] text-[#64748B] mt-0.5">
+                  To: {noticeTargetUser.name} ({noticeTargetUser.mobileLocal})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNoticeTargetUser(null)}
+                aria-label="Close"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#64748B] hover:bg-[#F1F5F9]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div>
+              <label className="block font-semibold text-[#334155] mb-1">Notice Title</label>
+              <input
+                type="text"
+                required
+                value={directNoticeTitle}
+                onChange={(e) => setDirectNoticeTitle(e.target.value)}
+                className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1]"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-[#334155] mb-1">Message</label>
+              <textarea
+                rows={4}
+                required
+                value={directNoticeBody}
+                onChange={(e) => setDirectNoticeBody(e.target.value)}
+                className="w-full p-3 rounded-lg border border-[#CBD5E1] leading-relaxed"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setNoticeTargetUser(null)}
+                className="px-4 h-9 rounded-lg border border-[#CBD5E1] font-semibold text-[#334155] hover:bg-[#F8FAFC]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 h-9 rounded-lg bg-[#1D4ED8] text-white font-semibold hover:bg-[#1E40AF]"
+              >
+                Send to User
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Suspend Account Confirmation Modal */}
+      {suspendTargetUser && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setSuspendTargetUser(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm bg-white rounded-2xl border border-rose-200 p-6 space-y-4 shadow-2xl text-xs"
+          >
+            <div className="space-y-1">
+              <h3 className="text-base font-bold text-[#0F172A]">Confirm Account Suspension</h3>
+              <p className="text-[#475569] leading-relaxed">
+                Are you sure you want to suspend{' '}
+                <span className="font-bold text-[#0F172A]">{suspendTargetUser.name}</span>{' '}
+                (<span className="font-mono">{suspendTargetUser.mobileLocal}</span>)?
+              </p>
+            </div>
+            <div>
+              <label className="block font-semibold text-[#334155] mb-1">Reason (optional)</label>
+              <input
+                type="text"
+                value={suspendReason}
+                onChange={(e) => setSuspendReason(e.target.value)}
+                className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1]"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setSuspendTargetUser(null)}
+                className="px-4 h-9 rounded-lg border border-[#CBD5E1] font-semibold text-[#334155] hover:bg-[#F8FAFC]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmSuspend}
+                className="px-4 h-9 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700"
+              >
+                Yes, Suspend
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[#0F172A] text-white text-xs font-semibold shadow-xl">

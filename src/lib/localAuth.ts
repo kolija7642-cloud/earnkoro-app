@@ -29,18 +29,34 @@ export interface LocalUserData {
 }
 
 export function normalizeBdMobile(raw: string): string | null {
-  const digits = raw.replace(/\D/g, '');
-  let local = digits;
-  if (local.startsWith('880')) {
-    local = local.slice(3);
+  let cleaned = raw.trim().replace(/[\s\-+]/g, '');
+  if (!/^\d+$/.test(cleaned)) {
+    cleaned = cleaned.replace(/\D/g, '');
   }
-  if (local.length === 10 && local.startsWith('1')) {
-    local = `0${local}`;
+  if (cleaned.startsWith('8801') && cleaned.length === 13) {
+    cleaned = `0${cleaned.slice(3)}`;
+  } else if (cleaned.startsWith('880')) {
+    cleaned = `0${cleaned.slice(3)}`;
+  } else if (cleaned.startsWith('88') && cleaned.slice(2).startsWith('01')) {
+    cleaned = cleaned.slice(2);
   }
-  if (/^01[3-9][0-9]{8}$/.test(local)) {
-    return local;
+  if (cleaned.length === 12 && cleaned.startsWith('001')) {
+    cleaned = cleaned.slice(1);
+  }
+  if (cleaned.length === 10 && cleaned.startsWith('1')) {
+    cleaned = `0${cleaned}`;
+  }
+  if (/^01[3-9][0-9]{8}$/.test(cleaned)) {
+    return cleaned;
   }
   return null;
+}
+
+export function matchesBdMobile(stored: string | undefined, inputNormalized: string): boolean {
+  if (!stored) return false;
+  if (stored === inputNormalized) return true;
+  if (stored === `+88${inputNormalized}` || stored === `88${inputNormalized}`) return true;
+  return normalizeBdMobile(stored) === inputNormalized;
 }
 
 export function formatBdMobileDisplay(local: string): string {
@@ -105,7 +121,7 @@ export function findAccountByMobile(rawMobile: string): StoredAccount | null {
   const local = normalizeBdMobile(rawMobile);
   if (!local) return null;
   const accounts = loadAccounts();
-  return accounts.find((a) => a.mobileLocal === local) || null;
+  return accounts.find((a) => matchesBdMobile(a.mobileLocal, local)) || null;
 }
 
 function createDefaultUserData(account: StoredAccount): LocalUserData {
@@ -203,17 +219,18 @@ export async function createLocalAccount(input: {
   if (!local) {
     return { ok: false, error: 'Enter a valid Bangladesh mobile number (+880 1XXXXXXXXX).' };
   }
-  if (input.password.length < 4) {
+  const cleanPassword = input.password.trim();
+  if (cleanPassword.length < 4) {
     return { ok: false, error: 'Password must be at least 4 characters.' };
   }
 
   const accounts = loadAccounts();
-  if (accounts.some((a) => a.mobileLocal === local)) {
-    return { ok: false, error: 'An account already exists with this mobile number.' };
+  if (accounts.some((a) => matchesBdMobile(a.mobileLocal, local))) {
+    return { ok: false, error: 'Account already exists, please Log In' };
   }
 
   const salt = createSalt();
-  const passwordHash = await hashPassword(input.password, salt);
+  const passwordHash = await hashPassword(cleanPassword, salt);
   const account: StoredAccount = {
     uid: `ek_${local}_${Date.now().toString(36)}`,
     name: cleanName.slice(0, 80),
@@ -242,7 +259,8 @@ export async function loginWithLocalAccount(
   if (account.blocked) {
     return { ok: false, error: 'This account has been blocked.' };
   }
-  const hash = await hashPassword(password, account.salt);
+  const cleanPassword = password.trim();
+  const hash = await hashPassword(cleanPassword, account.salt);
   if (hash !== account.passwordHash) {
     return { ok: false, error: 'Wrong password. Please try again.' };
   }

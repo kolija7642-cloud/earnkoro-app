@@ -39,18 +39,34 @@ export function generateId(prefix: string): string {
 
 export function normalizeBdMobile(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
-  const digits = raw.replace(/\D/g, '');
-  let local = digits;
-  if (local.startsWith('880')) {
-    local = local.slice(3);
+  let cleaned = raw.trim().replace(/[\s\-+]/g, '');
+  if (!/^\d+$/.test(cleaned)) {
+    cleaned = cleaned.replace(/\D/g, '');
   }
-  if (local.length === 10 && local.startsWith('1')) {
-    local = `0${local}`;
+  if (cleaned.startsWith('8801') && cleaned.length === 13) {
+    cleaned = `0${cleaned.slice(3)}`;
+  } else if (cleaned.startsWith('880')) {
+    cleaned = `0${cleaned.slice(3)}`;
+  } else if (cleaned.startsWith('88') && cleaned.slice(2).startsWith('01')) {
+    cleaned = cleaned.slice(2);
   }
-  if (/^01[3-9][0-9]{8}$/.test(local)) {
-    return local;
+  if (cleaned.length === 12 && cleaned.startsWith('001')) {
+    cleaned = cleaned.slice(1);
+  }
+  if (cleaned.length === 10 && cleaned.startsWith('1')) {
+    cleaned = `0${cleaned}`;
+  }
+  if (/^01[3-9][0-9]{8}$/.test(cleaned)) {
+    return cleaned;
   }
   return null;
+}
+
+export function matchesBdMobile(stored: string | undefined, inputNormalized: string): boolean {
+  if (!stored) return false;
+  if (stored === inputNormalized) return true;
+  if (stored === `+88${inputNormalized}` || stored === `88${inputNormalized}`) return true;
+  return normalizeBdMobile(stored) === inputNormalized;
 }
 
 export function formatBdMobileDisplay(local: string): string {
@@ -193,6 +209,51 @@ export function validateAttachment(
     return { ok: false, error: 'Attachment must be 2 MB or smaller.' };
   }
   return { ok: true, name: safeName, mime, dataUrl };
+}
+
+const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const ALLOWED_VIDEO_MIMES = new Set(['video/mp4', 'video/webm']);
+
+export function validateMediaUpload(
+  dataUrl: unknown,
+  mime: unknown,
+  name: unknown,
+  allowVideo: boolean
+): { ok: true; mediaType: 'image' | 'video'; dataUrl: string; mime: string; name: string } | { ok: false; error: string } {
+  if (typeof dataUrl !== 'string' || typeof mime !== 'string') {
+    return { ok: false, error: 'Invalid media upload.' };
+  }
+  const isImage = ALLOWED_IMAGE_MIMES.has(mime);
+  const isVideo = allowVideo && ALLOWED_VIDEO_MIMES.has(mime);
+  if (!isImage && !isVideo) {
+    return {
+      ok: false,
+      error: allowVideo
+        ? 'Only JPG, PNG, WebP, GIF images or MP4/WebM videos are allowed.'
+        : 'Only JPG, PNG, WebP, or GIF images are allowed.',
+    };
+  }
+  if (!dataUrl.startsWith(`data:${mime};base64,`)) {
+    return { ok: false, error: 'Invalid media encoding.' };
+  }
+  const approxBytes = Math.ceil((dataUrl.length * 3) / 4);
+  const maxBytes = isVideo ? 5_500_000 : 2_200_000;
+  if (approxBytes > maxBytes) {
+    return {
+      ok: false,
+      error: isVideo ? 'Video must be 5 MB or smaller.' : 'Image must be 2 MB or smaller.',
+    };
+  }
+  const safeName = typeof name === 'string' && name.trim()
+    ? name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80)
+    : isVideo ? 'video.mp4' : 'image.jpg';
+  return {
+    ok: true,
+    mediaType: isVideo ? 'video' : 'image',
+    dataUrl,
+    mime,
+    name: safeName,
+  };
 }
 
 export function sanitizeHttpUrl(raw: unknown): string | null {

@@ -1,22 +1,14 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
-  ArrowRightLeft,
   Bell,
-  CheckSquare,
   ClipboardList,
-  Database,
   Download,
-  FileText,
-  Image as ImageIcon,
-  Keyboard,
-  Mic,
-  PlaySquare,
-  Radio,
-  Sparkles,
+  MessageCircle,
   X,
 } from 'lucide-react';
 import type {
+  LiveStreamItem,
   NotificationItem,
   PublicSettings,
   ServerUser,
@@ -32,9 +24,13 @@ export type AppPage =
   | 'wallet'
   | 'convert'
   | 'withdraw'
+  | 'notices'
+  | 'messages'
   | 'profile'
   | 'adda'
-  | 'legal';
+  | 'legal'
+  | 'terms'
+  | 'privacy';
 
 interface HomePageProps {
   user: ServerUser;
@@ -53,29 +49,16 @@ interface HomePageProps {
   onNavigate: (page: AppPage, opts?: { taskTab?: 'micro' | 'partners' | 'videos'; category?: string }) => void;
   onMarkNotificationsRead: () => Promise<void>;
   onOpenDownload: () => void;
+  unreadMessagesCount: number;
+  liveStreams: LiveStreamItem[];
+  liveConfigured: boolean;
+  canGoLive: boolean;
+  feedRefreshTick: number;
+  onOpenLive: (stream: LiveStreamItem) => void;
+  onOpenStartLive: () => void;
+  onOpenProfile: (uid: string) => void;
+  onToast: (msg: string) => void;
 }
-
-const CATEGORY_ICON_MAP: Record<string, React.ElementType> = {
-  surveys: ClipboardList,
-  typing: Keyboard,
-  data_entry: Database,
-  watch_videos: PlaySquare,
-  offers: Sparkles,
-  transcription: Mic,
-  pdf_to_word: FileText,
-  image_to_text: ImageIcon,
-};
-
-const HOME_ALLOWED_CATEGORIES = new Set([
-  'surveys',
-  'typing',
-  'data_entry',
-  'watch_videos',
-  'offers',
-  'transcription',
-  'pdf_to_word',
-  'image_to_text',
-]);
 
 export const HomePage: React.FC<HomePageProps> = ({
   user,
@@ -83,9 +66,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onToggleLang,
   settings,
   withdrawalWindow,
-  availableCategories,
   featuredTasks,
-  recentTransactions,
   notifications,
   unreadCount,
   loading,
@@ -94,6 +75,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onNavigate,
   onMarkNotificationsRead,
   onOpenDownload,
+  unreadMessagesCount,
 }) => {
   const [notifOpen, setNotifOpen] = useState(false);
 
@@ -107,10 +89,6 @@ export const HomePage: React.FC<HomePageProps> = ({
     .join('')
     .slice(0, 2)
     .toUpperCase();
-
-  const visibleHomeCategories = availableCategories.filter((c) =>
-    HOME_ALLOWED_CATEGORIES.has(c.category)
-  );
 
   const openNotifications = async () => {
     setNotifOpen(true);
@@ -149,8 +127,6 @@ export const HomePage: React.FC<HomePageProps> = ({
     );
   }
 
-  const noticeText = bn ? settings.appNoticeBn || settings.appNotice : settings.appNotice;
-
   return (
     <div className="space-y-7 ek-page-enter">
       {/* Welcome Header */}
@@ -159,10 +135,19 @@ export const HomePage: React.FC<HomePageProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('profile')}
-            className="w-11 h-11 rounded-2xl bg-[#1D4ED8] text-white font-bold text-sm flex items-center justify-center shrink-0 hover:bg-[#1E40AF] transition-colors"
+            className="w-11 h-11 rounded-2xl bg-[#1D4ED8] text-white font-bold text-sm flex items-center justify-center shrink-0 hover:bg-[#1E40AF] transition-colors overflow-hidden"
             aria-label={bn ? 'প্রোফাইল' : 'Profile'}
           >
-            {initials}
+            {user.avatarUrl ? (
+              <img
+                src={user.avatarUrl}
+                alt={user.name}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              initials
+            )}
           </button>
           <div className="min-w-0">
             <p className="text-xs font-medium text-[#64748B]">
@@ -181,6 +166,20 @@ export const HomePage: React.FC<HomePageProps> = ({
             className="h-9 px-3 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-[#334155] hover:border-[#1D4ED8] hover:text-[#1D4ED8] transition-colors whitespace-nowrap"
           >
             {bn ? 'EN' : 'বাংলা'}
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('messages')}
+            aria-label={bn ? 'মেসেজ' : 'Messages'}
+            title={bn ? 'মেসেজ' : 'Messages'}
+            className="relative w-10 h-10 rounded-xl border border-[#E2E8F0] bg-white flex items-center justify-center text-[#334155] hover:border-[#1D4ED8] hover:text-[#1D4ED8] transition-colors"
+          >
+            <MessageCircle className="w-4.5 h-4.5" />
+            {unreadMessagesCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#1D4ED8] text-white text-[10px] font-bold flex items-center justify-center font-mono">
+                {unreadMessagesCount > 9 ? '9+' : unreadMessagesCount}
+              </span>
+            )}
           </button>
           <button
             type="button"
@@ -206,12 +205,6 @@ export const HomePage: React.FC<HomePageProps> = ({
           </button>
         </div>
       </section>
-
-      {noticeText && (
-        <div className="rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] px-4 py-3 text-xs font-medium text-[#1E3A8A]">
-          {noticeText}
-        </div>
-      )}
 
       {/* Primary Balance Card */}
       <section className="rounded-3xl bg-gradient-to-br from-[#0F2C59] via-[#1D4ED8] to-[#065F46] text-white p-6 sm:p-8 shadow-sm">
@@ -242,14 +235,6 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
 
           <div className="lg:col-span-5 flex flex-wrap lg:justify-end gap-2.5">
-            <button
-              type="button"
-              onClick={() => onNavigate('convert')}
-              className="inline-flex items-center gap-2 px-5 h-11 rounded-xl bg-white text-[#0F172A] text-sm font-semibold hover:bg-blue-50 transition-colors"
-            >
-              <ArrowRightLeft className="w-4 h-4 text-[#1D4ED8]" />
-              {bn ? 'পয়েন্ট কনভার্ট' : 'Convert Points'}
-            </button>
             <button
               type="button"
               onClick={() => onNavigate('withdraw')}
@@ -288,187 +273,79 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
-      {/* Available Earning Opportunities (ONLY categories with active funded tasks) */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="text-lg font-bold text-[#0F172A]">
-            {bn ? 'উপলব্ধ কাজের বিভাগ' : 'Available Earning Opportunities'}
+      {/* My Tasks */}
+      <section className="bg-white rounded-3xl border border-[#E2E8F0] p-6 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center shrink-0">
+            <ClipboardList className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-[#0F172A]">
+              {bn ? 'আমার কাজ' : 'My Tasks'}
+            </h2>
+            <p className="text-xs text-[#64748B] mt-0.5 truncate">
+              {bn ? 'মাইক্রো জব, সার্ভে ও ভিডিও টাস্ক দেখুন' : 'View micro jobs, surveys, and video tasks'}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => onNavigate('tasks', { taskTab: 'micro' })}
+          className="inline-flex items-center gap-1.5 px-4 h-10 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+        >
+          {bn ? 'কাজ দেখুন' : 'Open Tasks'}
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      </section>
+
+      {/* Featured Tasks */}
+      <section className="bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-[#0F172A]">
+            {bn ? 'নির্বাচিত কাজ' : 'Featured Tasks'}
           </h2>
           <button
             type="button"
             onClick={() => onNavigate('tasks', { taskTab: 'micro' })}
-            className="text-xs font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
+            className="text-xs font-semibold text-[#1D4ED8] inline-flex items-center gap-1 hover:underline"
           >
-            {bn ? 'সব কাজ দেখুন' : 'View all tasks'}
+            {bn ? 'টাস্ক পেজ' : 'Tasks'}
+            <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        {visibleHomeCategories.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-[#E2E8F0] p-8 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center mx-auto">
-              <CheckSquare className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-bold text-[#0F172A]">
-              {bn ? 'বর্তমানে কোনো নতুন ফান্ডেড টাস্ক নেই' : 'No funded tasks available right now'}
-            </h3>
-            <p className="text-xs text-[#64748B] max-w-md mx-auto leading-relaxed">
-              {bn
-                ? 'EarnKoro শুধুমাত্র যাচাইকৃত ও ফান্ডেড কাজ প্রকাশ করে। অ্যাডমিন নতুন কাজ প্রকাশ করলে বা অনুমোদিত সার্ভে পার্টনার চালু হলে এখানে দেখা যাবে।'
-                : 'EarnKoro only publishes verified, funded tasks. Categories will appear here automatically once funded micro-jobs, sponsored videos, or approved survey partners are live.'}
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => onNavigate('tasks', { taskTab: 'partners' })}
-                className="px-4 py-2 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#334155] hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
-              >
-                {bn ? 'সার্ভে ও অফারওয়াল স্ট্যাটাস' : 'View partner status'}
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('adda')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#334155] hover:border-[#059669] hover:text-[#059669]"
-              >
-                <Radio className="w-3.5 h-3.5" />
-                {bn ? 'আড্ডা রুম' : 'Adda Room'}
-              </button>
-            </div>
-          </div>
+        {featuredTasks.length === 0 ? (
+          <div className="py-6" />
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-            {visibleHomeCategories.map((cat) => {
-              const Icon = CATEGORY_ICON_MAP[cat.category] || CheckSquare;
-              const isVideo = cat.category === 'watch_videos';
-              const isPartner = cat.category === 'surveys' || cat.category === 'offers';
-              return (
-                <button
-                  key={cat.category}
-                  type="button"
-                  onClick={() =>
-                    onNavigate('tasks', {
-                      taskTab: isVideo ? 'videos' : isPartner ? 'partners' : 'micro',
-                      category: isVideo || isPartner ? undefined : cat.category,
-                    })
-                  }
-                  className="bg-white rounded-2xl border border-[#E2E8F0] p-4 text-left hover:border-[#1D4ED8] transition-colors space-y-2.5"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center">
-                    <Icon className="w-4.5 h-4.5" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-[#0F172A] truncate">
-                      {categoryLabel(cat.category, lang)}
-                    </p>
-                    <p className="text-xs text-[#059669] font-mono tabular-nums mt-0.5">
-                      {cat.count} {bn ? 'টি উপলব্ধ' : 'available'}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
+          <div className="divide-y divide-[#F1F5F9]">
+            {featuredTasks.map((task) => (
+              <button
+                key={task.id}
+                type="button"
+                onClick={() =>
+                  onNavigate('tasks', {
+                    taskTab: task.category === 'watch_videos' ? 'videos' : 'micro',
+                    category: task.category === 'watch_videos' ? undefined : task.category,
+                  })
+                }
+                className="w-full py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#F8FAFC] -mx-2 px-2 rounded-xl transition-colors"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#0F172A] truncate">
+                    {bn ? task.titleBn || task.title : task.title}
+                  </p>
+                  <p className="text-xs text-[#64748B] mt-0.5">
+                    {categoryLabel(task.category, lang)} · {task.estimatedMinutes} min
+                  </p>
+                </div>
+                <span className="font-mono font-bold text-sm text-[#059669] tabular-nums whitespace-nowrap shrink-0">
+                  +{formatPts(task.rewardPoints)}
+                </span>
+              </button>
+            ))}
           </div>
         )}
       </section>
-
-      {/* Featured Tasks & Recent Transactions */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-7 bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-[#0F172A]">
-              {bn ? 'নির্বাচিত কাজ' : 'Featured Tasks'}
-            </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('tasks', { taskTab: 'micro' })}
-              className="text-xs font-semibold text-[#1D4ED8] inline-flex items-center gap-1 hover:underline"
-            >
-              {bn ? 'টাস্ক পেজ' : 'Tasks'}
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {featuredTasks.length === 0 ? (
-            <p className="text-xs text-[#64748B] py-6 text-center">
-              {bn ? 'এই মুহূর্তে কোনো নির্বাচিত কাজ নেই।' : 'No featured tasks published yet.'}
-            </p>
-          ) : (
-            <div className="divide-y divide-[#F1F5F9]">
-              {featuredTasks.map((task) => (
-                <button
-                  key={task.id}
-                  type="button"
-                  onClick={() =>
-                    onNavigate('tasks', {
-                      taskTab: task.category === 'watch_videos' ? 'videos' : 'micro',
-                      category: task.category === 'watch_videos' ? undefined : task.category,
-                    })
-                  }
-                  className="w-full py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#F8FAFC] -mx-2 px-2 rounded-xl transition-colors"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#0F172A] truncate">
-                      {bn ? task.titleBn || task.title : task.title}
-                    </p>
-                    <p className="text-xs text-[#64748B] mt-0.5">
-                      {categoryLabel(task.category, lang)} · {task.estimatedMinutes} min
-                    </p>
-                  </div>
-                  <span className="font-mono font-bold text-sm text-[#059669] tabular-nums whitespace-nowrap shrink-0">
-                    +{formatPts(task.rewardPoints)}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="lg:col-span-5 bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-[#0F172A]">
-              {bn ? 'সাম্প্রতিক লেনদেন' : 'Recent Transactions'}
-            </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('wallet')}
-              className="text-xs font-semibold text-[#1D4ED8] hover:underline"
-            >
-              {bn ? 'ওয়ালেট' : 'Wallet'}
-            </button>
-          </div>
-
-          {recentTransactions.length === 0 ? (
-            <p className="text-xs text-[#64748B] py-6 text-center">
-              {bn ? 'এখনো কোনো লেনদেন নেই।' : 'No transactions recorded yet.'}
-            </p>
-          ) : (
-            <div className="divide-y divide-[#F1F5F9]">
-              {recentTransactions.slice(0, 6).map((tx) => (
-                <div key={tx.id} className="py-3 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#0F172A] truncate">{tx.note}</p>
-                    <p className="text-[11px] text-[#64748B] mt-0.5">
-                      {formatDateTime(tx.createdAt, lang)} · {tx.status}
-                    </p>
-                  </div>
-                  <div className="text-right font-mono text-xs font-bold tabular-nums shrink-0">
-                    {tx.bdtDelta !== 0 ? (
-                      <span className={tx.bdtDelta > 0 ? 'text-[#059669]' : 'text-rose-600'}>
-                        {tx.bdtDelta > 0 ? '+' : ''}
-                        {formatBdt(tx.bdtDelta)}
-                      </span>
-                    ) : (
-                      <span className={tx.pointsDelta >= 0 ? 'text-[#1D4ED8]' : 'text-rose-600'}>
-                        {tx.pointsDelta >= 0 ? '+' : ''}
-                        {tx.pointsDelta} pts
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
 
       {/* Notifications Drawer */}
       {notifOpen && (

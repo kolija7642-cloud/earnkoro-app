@@ -2,12 +2,17 @@ import 'dotenv/config';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import path from 'path';
 import fs from 'fs';
+import http from 'http';
 import crypto from 'crypto';
+import { WebSocketServer, WebSocket } from 'ws';
+import { registerSocialRoutes, type WsBroadcaster } from './server/socialRoutes';
+import { registerAffiliateRoutes } from './server/affiliateRoutes';
 import {
   appendAuditLog,
   appendNotification,
   appendTransaction,
   calculateRevenueSplit,
+  creditAffiliateCommission,
   getDb,
   getPublicUser,
   isPartnerEnvConfigured,
@@ -25,6 +30,7 @@ import {
   hashPassword,
   hashToken,
   normalizeBdMobile,
+  matchesBdMobile,
   parseCookie,
   rateLimit,
   round2,
@@ -35,6 +41,7 @@ import {
   verifyPassword,
 } from './server/security';
 import type {
+  DbNotice,
   DbSession,
   DbTask,
   DbUser,
@@ -48,7 +55,7 @@ const SESSION_COOKIE_NAME = 'ek_sid';
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '4mb' }));
+app.use(express.json({ limit: '10mb' }));
 
 // Security headers
 app.use((_req, res, next) => {
@@ -210,6 +217,11 @@ function buildPublicSettings() {
     appNoticeBn: s.appNoticeBn,
     bkashMerchantNumber: safeBkash,
     nagadMerchantNumber: safeNagad,
+    audioCallPointsPerMin: s.audioCallPointsPerMin,
+    videoCallPointsPerMin: s.videoCallPointsPerMin,
+    liveStreamMaxMinutes: s.liveStreamMaxMinutes,
+    liveStreamMaxConcurrent: s.liveStreamMaxConcurrent,
+    paymentGuaranteeConfirmed: Boolean(s.paymentGuaranteeConfirmed),
   };
 }
 
@@ -268,7 +280,7 @@ app.post('/api/auth/register', rateLimit('auth_register', 12, 10 * 60 * 1000), (
   const { name, mobile, password, referralCode, deviceId } = req.body || {};
   const cleanName = typeof name === 'string' ? name.trim().slice(0, 80) : '';
   const mobileLocal = normalizeBdMobile(mobile);
-  const cleanPassword = typeof password === 'string' ? password : '';
+  const cleanPassword = typeof password === 'string' ? password.trim() : '';
   const cleanDevice = typeof deviceId === 'string' && deviceId.trim()
     ? deviceId.trim().slice(0, 64)
     : generateId('DEV');
@@ -287,8 +299,8 @@ app.post('/api/auth/register', rateLimit('auth_register', 12, 10 * 60 * 1000), (
   }
 
   const db = getDb();
-  if (db.users.some((u) => u.mobileLocal === mobileLocal)) {
-    res.status(409).json({ error: 'An account with this mobile number already exists.' });
+  if (db.users.some((u) => matchesBdMobile(u.mobileLocal, mobileLocal))) {
+    res.status(409).json({ error: 'Account already exists, please Log In' });
     return;
   }
 
@@ -299,13 +311,23 @@ app.post('/api/auth/register', rateLimit('auth_register', 12, 10 * 60 * 1000), (
   }
 
   let referredByUid: string | null = null;
+  let referredByAffiliateId: string | null = null;
+  let referredByAffiliateCode: string | null = null;
   if (typeof referralCode === 'string' && referralCode.trim()) {
     const cleanRef = referralCode.trim().toUpperCase();
-    const referrer = db.users.find((u) => u.referralCode === cleanRef);
-    if (referrer && referrer.deviceId !== cleanDevice && referrer.mobileLocal !== mobileLocal && !referrer.blocked) {
-      referredByUid = referrer.uid;
-      if (referrer.role === 'user') {
-        referrer.role = 'agent';
+    const affPartner = (db.affiliatePartners || []).find(
+      (a) => a.code.toUpperCase() === cleanRef && a.active
+    );
+    if (affPartner && affPartner.mobileLocal !== mobileLocal) {
+      referredByAffiliateId = affPartner.id;
+      referredByAffiliateCode = affPartner.code;
+    } else {
+      const referrer = db.users.find((u) => u.referralCode === cleanRef);
+      if (referrer && referrer.deviceId !== cleanDevice && referrer.mobileLocal !== mobileLocal && !referrer.blocked) {
+        referredByUid = referrer.uid;
+        if (referrer.role === 'user') {
+          referrer.role = 'agent';
+        }
       }
     }
   }
@@ -325,6 +347,8 @@ app.post('/api/auth/register', rateLimit('auth_register', 12, 10 * 60 * 1000), (
     passwordHash: hashPassword(cleanPassword, salt),
     referralCode: generateReferralCode(uid),
     referredByUid,
+    referredByAffiliateId,
+    referredByAffiliateCode,
     deviceId: cleanDevice,
     availablePoints: 0,
     pendingPoints: 0,
@@ -341,6 +365,18 @@ app.post('/api/auth/register', rateLimit('auth_register', 12, 10 * 60 * 1000), (
   };
 
   db.users.push(newUser);
+  if (!Array.isArray(db.deviceLogins)) db.deviceLogins = [];
+  if (cleanDevice && cleanDevice !== 'DEV-WEB-SINGLE') {
+    db.deviceLogins.unshift({
+      id: generateId('dlg'),
+      deviceId: cleanDevice,
+      userId: uid,
+      loggedInAt: nowIso,
+    });
+    if (db.deviceLogins.length > 500) {
+      db.deviceLogins = db.deviceLogins.slice(0, 500);
+    }
+  }
   appendNotification(
     db,
     uid,
@@ -355,9 +391,12 @@ app.post('/api/auth/register', rateLimit('auth_register', 12, 10 * 60 * 1000), (
 });
 
 app.post('/api/auth/login', rateLimit('auth_login', 20, 5 * 60 * 1000), (req, res) => {
-  const { mobile, password } = req.body || {};
+  const { mobile, password, deviceId } = req.body || {};
   const mobileLocal = normalizeBdMobile(mobile);
-  const cleanPassword = typeof password === 'string' ? password : '';
+  const cleanPassword = typeof password === 'string' ? password.trim() : '';
+  const cleanDevice = typeof deviceId === 'string' && deviceId.trim()
+    ? deviceId.trim().slice(0, 64)
+    : '';
 
   if (!mobileLocal || !cleanPassword) {
     res.status(400).json({ error: 'Enter your mobile number and password.' });
@@ -365,7 +404,7 @@ app.post('/api/auth/login', rateLimit('auth_login', 20, 5 * 60 * 1000), (req, re
   }
 
   const db = getDb();
-  const user = db.users.find((u) => u.mobileLocal === mobileLocal);
+  const user = db.users.find((u) => matchesBdMobile(u.mobileLocal, mobileLocal));
   if (!user || !verifyPassword(cleanPassword, user.salt, user.passwordHash)) {
     res.status(401).json({ error: 'Incorrect mobile number or password.' });
     return;
@@ -375,7 +414,21 @@ app.post('/api/auth/login', rateLimit('auth_login', 20, 5 * 60 * 1000), (req, re
     return;
   }
 
-  user.lastActiveAt = new Date().toISOString();
+  const nowIso = new Date().toISOString();
+  user.lastActiveAt = nowIso;
+  // Record device login for Multiple Accounts Monitoring only (never auto-suspends, never uses IP)
+  if (cleanDevice && cleanDevice !== 'DEV-WEB-SINGLE') {
+    if (!Array.isArray(db.deviceLogins)) db.deviceLogins = [];
+    db.deviceLogins.unshift({
+      id: generateId('dlg'),
+      deviceId: cleanDevice,
+      userId: user.uid,
+      loggedInAt: nowIso,
+    });
+    if (db.deviceLogins.length > 500) {
+      db.deviceLogins = db.deviceLogins.slice(0, 500);
+    }
+  }
   persistDb();
   const token = createServerSession(res, user.uid, user.role);
   res.json({ user: getPublicUser(user), token });
@@ -536,6 +589,21 @@ app.get('/api/dashboard', requireUser, (req, res) => {
       createdAt: n.createdAt,
     }));
 
+  const notices = (db.notices || [])
+    .filter((n) => n.published && (n.targetUserId === 'all' || n.targetUserId === user.uid))
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+    .map((n) => ({
+      id: n.id,
+      title: n.title,
+      body: n.body,
+      paymentDateText: n.paymentDateText,
+      eligibilityText: n.eligibilityText,
+      targetUserId: n.targetUserId,
+      published: n.published,
+      createdAt: n.createdAt,
+      updatedAt: n.updatedAt,
+    }));
+
   res.json({
     user: getPublicUser(user),
     settings: buildPublicSettings(),
@@ -550,6 +618,7 @@ app.get('/api/dashboard', requireUser, (req, res) => {
     notifications,
     unreadCount: notifications.filter((n) => !n.read).length,
     activePartnerCount: db.partners.filter((p) => p.enabledByAdmin && isPartnerEnvConfigured(p).configured).length,
+    notices,
   });
 });
 
@@ -797,6 +866,7 @@ app.post('/api/videos/:taskId/complete', requireUser, rateLimit('video_complete'
 
   user.availablePoints += split.userPoints;
   touchTodayEarnings(user, split.userBdt);
+  creditAffiliateCommission(db, user, split.userBdt, 'video', view.id);
   task.completedCount += 1;
   task.spentBudgetBdt = round2(task.spentBudgetBdt + task.verifiedRevenueBdt);
   if (task.completedCount >= task.quantity || task.spentBudgetBdt >= task.fundedBudgetBdt) {
@@ -951,6 +1021,7 @@ app.all('/api/postbacks/:partnerId', rateLimit('partner_postback', 60, 60 * 1000
   if (outcome === 'completed' && partner.cashConvertibleAllowed && grossRevenueBdt > 0) {
     user.availablePoints += split.userPoints;
     touchTodayEarnings(user, split.userBdt);
+    creditAffiliateCommission(db, user, split.userBdt, 'partner', externalTxId);
     db.verifiedRevenueBdtTotal = round2(db.verifiedRevenueBdtTotal + grossRevenueBdt);
     appendTransaction(db, {
       userId: user.uid,
@@ -1312,86 +1383,46 @@ app.post('/api/adda/coins/record', requireUser, (req, res) => {
 });
 
 // =============================================================================
-// Admin Auth & First-Run Secure Claim
+// Admin Auth (Single Locked Admin Account — No Setup, No Signup, No Reset)
 // =============================================================================
 app.get('/api/admin/status', (req, res) => {
-  const db = getDb();
-  const hasEnvAdmin = Boolean(process.env.ADMIN_PASSCODE && process.env.ADMIN_PASSCODE.trim().length > 0);
-  const isClaimed = Boolean(db.adminConfig.passwordHash && db.adminConfig.salt);
   const session = extractSession(req);
   res.json({
-    hasEnvAdmin,
-    isClaimed,
-    needsSetup: !hasEnvAdmin && !isClaimed,
+    hasEnvAdmin: false,
+    isClaimed: true,
+    needsSetup: false,
     authenticated: session?.role === 'admin',
   });
 });
 
-app.post('/api/admin/setup', rateLimit('admin_setup', 8, 10 * 60 * 1000), (req, res) => {
-  const db = getDb();
-  const hasEnvAdmin = Boolean(process.env.ADMIN_PASSCODE && process.env.ADMIN_PASSCODE.trim().length > 0);
-  if (hasEnvAdmin || (db.adminConfig.passwordHash && db.adminConfig.salt)) {
-    res.status(409).json({ error: 'Admin access is already configured.' });
-    return;
-  }
-  const mobileLocal = normalizeBdMobile(req.body?.mobile);
-  const password = typeof req.body?.password === 'string' ? req.body.password : '';
-  if (!mobileLocal) {
-    res.status(400).json({ error: 'Enter a valid Bangladesh mobile number for admin access.' });
-    return;
-  }
-  if (password.length < 8) {
-    res.status(400).json({ error: 'Admin password must be at least 8 characters.' });
-    return;
-  }
-  const salt = createSalt();
-  db.adminConfig = {
-    mobileLocal,
-    salt,
-    passwordHash: hashPassword(password, salt),
-    claimedAt: new Date().toISOString(),
-  };
-  appendAuditLog(db, 'system', 'ADMIN_CLAIMED', mobileLocal, 'Initial admin credential claimed via setup flow.');
-  persistDb();
-  const token = createServerSession(res, `admin_${mobileLocal}`, 'admin');
-  res.status(201).json({ ok: true, token });
+app.post('/api/admin/setup', (_req, res) => {
+  res.status(403).json({ error: 'Admin setup is disabled. Only one admin account is allowed.' });
 });
 
-app.post('/api/admin/login', rateLimit('admin_login', 12, 5 * 60 * 1000), (req, res) => {
+app.post('/api/admin/login', rateLimit('admin_login', 20, 5 * 60 * 1000), (req, res) => {
   const db = getDb();
   const mobileInput = normalizeBdMobile(req.body?.mobile);
-  const password = typeof req.body?.password === 'string' ? req.body.password : '';
-  const envPass = process.env.ADMIN_PASSCODE?.trim();
-  const envMobile = normalizeBdMobile(process.env.ADMIN_MOBILE || '');
+  const password = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
 
-  if (envPass) {
-    const mobileOk = envMobile ? mobileInput === envMobile : Boolean(mobileInput);
-    if (!mobileOk || !safeEqualString(password, envPass)) {
-      res.status(401).json({ error: 'Wrong admin login' });
-      return;
-    }
-    const token = createServerSession(res, `admin_${envMobile || 'env'}`, 'admin');
-    appendAuditLog(db, `admin_${envMobile || 'env'}`, 'ADMIN_LOGIN', 'console', 'Signed in via env admin credentials.');
-    persistDb();
-    res.json({ ok: true, token });
-    return;
-  }
+  const adminMobile = db.adminConfig.mobileLocal;
+  const adminSalt = db.adminConfig.salt;
+  const adminHash = db.adminConfig.passwordHash;
 
-  if (!db.adminConfig.passwordHash || !db.adminConfig.salt || !db.adminConfig.mobileLocal) {
-    res.status(409).json({ error: 'Admin account not initialized yet. Complete first-run setup.' });
-    return;
-  }
   if (
     !mobileInput ||
-    mobileInput !== db.adminConfig.mobileLocal ||
-    !verifyPassword(password, db.adminConfig.salt, db.adminConfig.passwordHash)
+    !password ||
+    !adminMobile ||
+    !adminSalt ||
+    !adminHash ||
+    mobileInput !== adminMobile ||
+    !verifyPassword(password, adminSalt, adminHash)
   ) {
-    res.status(401).json({ error: 'Wrong admin login' });
+    res.status(401).json({ error: 'Wrong Password' });
     return;
   }
 
-  const token = createServerSession(res, `admin_${mobileInput}`, 'admin');
-  appendAuditLog(db, `admin_${mobileInput}`, 'ADMIN_LOGIN', 'console', 'Signed in to admin panel.');
+  const token = createServerSession(res, `admin_${adminMobile}`, 'admin');
+  appendAuditLog(db, `admin_${adminMobile}`, 'ADMIN_LOGIN', 'console', 'Signed in to admin panel.');
   persistDb();
   res.json({ ok: true, token });
 });
@@ -1424,17 +1455,57 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
     db.verifiedRevenueBdtTotal - totalUserRewardsBdt - totalAgentCommissionsBdt - db.settings.platformExpensesBdt
   );
 
-  // Detect duplicate device IDs for fraud monitoring
-  const deviceMap = new Map<string, string[]>();
-  for (const u of db.users) {
-    if (!u.deviceId || u.deviceId === 'DEV-WEB-SINGLE') continue;
-    const list = deviceMap.get(u.deviceId) || [];
-    list.push(u.uid);
-    deviceMap.set(u.deviceId, list);
+  // Detect multiple accounts sharing the same device ID (never uses IP address)
+  const deviceUserMap = new Map<string, Map<string, string[]>>();
+  const addDeviceRecord = (devId: string, userId: string, timestamp?: string) => {
+    if (!devId || devId === 'DEV-WEB-SINGLE') return;
+    if (!db.users.some((u) => u.uid === userId)) return;
+    let userTimes = deviceUserMap.get(devId);
+    if (!userTimes) {
+      userTimes = new Map<string, string[]>();
+      deviceUserMap.set(devId, userTimes);
+    }
+    const times = userTimes.get(userId) || [];
+    if (timestamp && !times.includes(timestamp)) {
+      times.push(timestamp);
+    }
+    userTimes.set(userId, times);
+  };
+
+  for (const log of Array.isArray(db.deviceLogins) ? db.deviceLogins : []) {
+    addDeviceRecord(log.deviceId, log.userId, log.loggedInAt);
   }
-  const duplicateDevices = Array.from(deviceMap.entries())
-    .filter(([, uids]) => uids.length > 1)
-    .map(([deviceId, uids]) => ({ deviceId, userIds: uids }));
+  for (const u of db.users) {
+    addDeviceRecord(u.deviceId, u.uid, u.lastActiveAt || u.createdAt);
+  }
+
+  const dismissedSet = new Set(Array.isArray(db.dismissedAlerts) ? db.dismissedAlerts : []);
+  const duplicateDevices = Array.from(deviceUserMap.entries())
+    .filter(([deviceId, userTimes]) => userTimes.size > 1 && !dismissedSet.has(deviceId))
+    .map(([deviceId, userTimes]) => {
+      const accounts = Array.from(userTimes.entries())
+        .map(([uid, rawTimes]) => {
+          const user = db.users.find((u) => u.uid === uid)!;
+          const sortedTimes = [...rawTimes].sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
+          return {
+            uid: user.uid,
+            name: user.name,
+            mobileLocal: user.mobileLocal,
+            blocked: user.blocked,
+            createdAt: user.createdAt,
+            lastLoginAt: sortedTimes[0] || user.lastActiveAt || user.createdAt,
+            loginTimes: sortedTimes.slice(0, 5),
+          };
+        })
+        .sort((a, b) => new Date(b.lastLoginAt).getTime() - new Date(a.lastLoginAt).getTime());
+      return {
+        deviceId,
+        userIds: accounts.map((a) => a.uid),
+        lastSeenAt: accounts[0]?.lastLoginAt || '',
+        accounts,
+      };
+    })
+    .sort((a, b) => new Date(b.lastSeenAt).getTime() - new Date(a.lastSeenAt).getTime());
 
   const partners = db.partners.map((p) => {
     const envStatus = isPartnerEnvConfigured(p);
@@ -1480,6 +1551,16 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
       reversedPostbacks: db.partnerPostbacks.filter((p) => p.outcome === 'reversed').length,
     },
     settings: db.settings,
+    notices: [...(db.notices || [])]
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+      .map((n) => {
+        const targetUser = n.targetUserId === 'all' ? null : db.users.find((u) => u.uid === n.targetUserId);
+        return {
+          ...n,
+          targetUserName: targetUser?.name || '',
+          targetUserMobile: targetUser?.mobileLocal || '',
+        };
+      }),
     withdrawalWindow: getWithdrawalWindowStatus(
       db.settings.withdrawWindowStartDay,
       db.settings.withdrawWindowEndDay,
@@ -1708,6 +1789,7 @@ app.post('/api/admin/submissions/:submissionId/review', requireAdmin, (req, res)
     user.pendingPoints = Math.max(0, user.pendingPoints - task.rewardPoints);
     user.availablePoints += split.userPoints;
     touchTodayEarnings(user, split.userBdt);
+    creditAffiliateCommission(db, user, split.userBdt, 'task', sub.id);
 
     task.completedCount += 1;
     task.spentBudgetBdt = round2(task.spentBudgetBdt + task.verifiedRevenueBdt);
@@ -1994,6 +2076,110 @@ app.post('/api/admin/notifications', requireAdmin, (req, res) => {
   res.status(201).json({ ok: true });
 });
 
+app.post('/api/admin/notices', requireAdmin, (req, res) => {
+  const db = getDb();
+  const actorId = (req as Request & { authSession: DbSession }).authSession.userId;
+  const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 160) : '';
+  const body = typeof req.body?.body === 'string' ? req.body.body.trim().slice(0, 3000) : '';
+  const paymentDateText = typeof req.body?.paymentDateText === 'string' ? req.body.paymentDateText.trim().slice(0, 200) : '';
+  const eligibilityText = typeof req.body?.eligibilityText === 'string' ? req.body.eligibilityText.trim().slice(0, 400) : '';
+  const rawTarget = typeof req.body?.targetUserId === 'string' ? req.body.targetUserId.trim() : 'all';
+  const targetUserId = rawTarget === 'all' || !rawTarget ? 'all' : rawTarget;
+  const published = typeof req.body?.published === 'boolean' ? req.body.published : true;
+
+  if (!title || !body) {
+    res.status(400).json({ error: 'Notice title and message are required.' });
+    return;
+  }
+  if (targetUserId !== 'all' && !db.users.some((u) => u.uid === targetUserId)) {
+    res.status(404).json({ error: 'Selected user not found.' });
+    return;
+  }
+
+  const nowIso = new Date().toISOString();
+  const notice: DbNotice = {
+    id: generateId('ntc'),
+    title,
+    body,
+    paymentDateText,
+    eligibilityText,
+    targetUserId,
+    published,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+  if (!Array.isArray(db.notices)) db.notices = [];
+  db.notices.unshift(notice);
+  appendAuditLog(db, actorId, 'NOTICE_CREATE', targetUserId, title);
+  persistDb();
+  res.status(201).json({ notice });
+});
+
+app.patch('/api/admin/notices/:id', requireAdmin, (req, res) => {
+  const db = getDb();
+  const actorId = (req as Request & { authSession: DbSession }).authSession.userId;
+  if (!Array.isArray(db.notices)) db.notices = [];
+  const notice = db.notices.find((n) => n.id === req.params.id);
+  if (!notice) {
+    res.status(404).json({ error: 'Notice not found.' });
+    return;
+  }
+
+  const b = req.body || {};
+  if (typeof b.title === 'string') {
+    const t = b.title.trim().slice(0, 160);
+    if (!t) {
+      res.status(400).json({ error: 'Notice title cannot be empty.' });
+      return;
+    }
+    notice.title = t;
+  }
+  if (typeof b.body === 'string') {
+    const content = b.body.trim().slice(0, 3000);
+    if (!content) {
+      res.status(400).json({ error: 'Notice message cannot be empty.' });
+      return;
+    }
+    notice.body = content;
+  }
+  if (typeof b.paymentDateText === 'string') {
+    notice.paymentDateText = b.paymentDateText.trim().slice(0, 200);
+  }
+  if (typeof b.eligibilityText === 'string') {
+    notice.eligibilityText = b.eligibilityText.trim().slice(0, 400);
+  }
+  if (typeof b.targetUserId === 'string') {
+    const rawTarget = b.targetUserId.trim() || 'all';
+    if (rawTarget !== 'all' && !db.users.some((u) => u.uid === rawTarget)) {
+      res.status(404).json({ error: 'Selected user not found.' });
+      return;
+    }
+    notice.targetUserId = rawTarget;
+  }
+  if (typeof b.published === 'boolean') {
+    notice.published = b.published;
+  }
+  notice.updatedAt = new Date().toISOString();
+  appendAuditLog(db, actorId, 'NOTICE_UPDATE', notice.id, `${notice.published ? 'published' : 'hidden'}: ${notice.title}`);
+  persistDb();
+  res.json({ notice });
+});
+
+app.delete('/api/admin/notices/:id', requireAdmin, (req, res) => {
+  const db = getDb();
+  const actorId = (req as Request & { authSession: DbSession }).authSession.userId;
+  if (!Array.isArray(db.notices)) db.notices = [];
+  const idx = db.notices.findIndex((n) => n.id === req.params.id);
+  if (idx === -1) {
+    res.status(404).json({ error: 'Notice not found.' });
+    return;
+  }
+  const [removed] = db.notices.splice(idx, 1);
+  appendAuditLog(db, actorId, 'NOTICE_DELETE', removed.id, removed.title);
+  persistDb();
+  res.json({ ok: true });
+});
+
 app.get('/api/admin/backup', requireAdmin, (req, res) => {
   const db = getDb();
   const actorId = (req as Request & { authSession: DbSession }).authSession.userId;
@@ -2033,6 +2219,41 @@ app.get('/api/admin/transactions.csv', requireAdmin, (_req, res) => {
   res.send([header.join(','), ...rows].join('\n'));
 });
 
+// WebSocket client registry keyed by authenticated userId
+const wsClients = new Map<string, Set<WebSocket>>();
+
+const wsBroadcaster: WsBroadcaster = {
+  emitToUser(userId, event, payload) {
+    const sockets = wsClients.get(userId);
+    if (!sockets) return;
+    const msg = JSON.stringify({ event, payload });
+    for (const sock of sockets) {
+      if (sock.readyState === WebSocket.OPEN) {
+        sock.send(msg);
+      }
+    }
+  },
+  emitToAll(event, payload) {
+    const msg = JSON.stringify({ event, payload });
+    for (const sockets of wsClients.values()) {
+      for (const sock of sockets) {
+        if (sock.readyState === WebSocket.OPEN) {
+          sock.send(msg);
+        }
+      }
+    }
+  },
+};
+
+registerSocialRoutes(app, {
+  requireUser,
+  requireAdmin,
+  getAuthUser,
+  ws: wsBroadcaster,
+});
+
+registerAffiliateRoutes(app, { requireAdmin });
+
 // =============================================================================
 // Vite Dev Middleware / Production Static Serving
 // =============================================================================
@@ -2056,7 +2277,49 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = http.createServer(app);
+  const wss = new WebSocketServer({ server, path: '/ws' });
+
+  wss.on('connection', (socket, req) => {
+    // Authenticate using HttpOnly session cookie or ?token= query param
+    let rawToken = parseCookie(req.headers.cookie, SESSION_COOKIE_NAME);
+    if (!rawToken && req.url) {
+      try {
+        const u = new URL(req.url, 'http://localhost');
+        rawToken = u.searchParams.get('token');
+      } catch {
+        // ignore
+      }
+    }
+    if (!rawToken) {
+      socket.close(4401, 'Unauthorized');
+      return;
+    }
+    const tokenHash = hashToken(rawToken);
+    const db = getDb();
+    const session = db.sessions.find((s) => s.tokenHash === tokenHash);
+    if (!session || new Date(session.expiresAt).getTime() < Date.now()) {
+      socket.close(4401, 'Unauthorized');
+      return;
+    }
+    const uid = session.userId;
+    let set = wsClients.get(uid);
+    if (!set) {
+      set = new Set<WebSocket>();
+      wsClients.set(uid, set);
+    }
+    set.add(socket);
+
+    socket.on('close', () => {
+      const current = wsClients.get(uid);
+      if (current) {
+        current.delete(socket);
+        if (current.size === 0) wsClients.delete(uid);
+      }
+    });
+  });
+
+  server.listen(PORT, '0.0.0.0', () => {
     console.log(`EarnKoro server listening on http://localhost:${PORT}`);
   });
 }

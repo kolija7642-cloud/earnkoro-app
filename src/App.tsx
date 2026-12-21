@@ -4,6 +4,9 @@ import {
   ClipboardList,
   Download,
   Home,
+  Megaphone,
+  MessageCircle,
+  Radio,
   User as UserIcon,
   Wallet,
   X,
@@ -13,18 +16,32 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { LoginScreen } from './components/LoginScreen';
 import { AdminLoginScreen } from './components/AdminLoginScreen';
 import { AdminPanel } from './components/AdminPanel';
+import { NoticeBoard } from './components/NoticeBoard';
 import { HomePage, type AppPage } from './components/pages/HomePage';
 import { TasksPage } from './components/pages/TasksPage';
 import { WalletPage } from './components/pages/WalletPage';
 import { ConvertPointsPage } from './components/pages/ConvertPointsPage';
 import { WithdrawPage } from './components/pages/WithdrawPage';
 import { ProfilePage } from './components/pages/ProfilePage';
+import { MessagesPage } from './components/pages/MessagesPage';
 import { LegalPage } from './components/pages/LegalPage';
+import { TermsPage } from './components/pages/TermsPage';
+import { PrivacyPage } from './components/pages/PrivacyPage';
+import { LegalFooter } from './components/LegalFooter';
 import { AddaRoomPage } from './components/pages/AddaRoomPage';
+import { CallModal } from './components/CallModal';
+import { LiveStreamModal } from './components/LiveStreamModal';
+import { UserProfileModal } from './components/UserProfileModal';
+import { AffiliateApp } from './components/affiliate/AffiliateApp';
 import {
   api,
+  getUserToken,
   setUserToken,
+  type CallItem,
+  type LiveStreamItem,
+  type NoticeItem,
   type NotificationItem,
+  type PublicProfileSummary,
   type PublicSettings,
   type ServerUser,
   type TaskItem,
@@ -45,6 +62,7 @@ const NAV_ITEMS: { id: AppPage; en: string; bn: string; icon: React.ElementType 
   { id: 'tasks', en: 'Tasks', bn: 'কাজ', icon: ClipboardList },
   { id: 'wallet', en: 'Wallet', bn: 'ওয়ালেট', icon: Wallet },
   { id: 'withdraw', en: 'Withdraw', bn: 'উত্তোলন', icon: ArrowDownToLine },
+  { id: 'notices', en: 'Notices', bn: 'নোটিশ', icon: Megaphone },
   { id: 'profile', en: 'Profile', bn: 'প্রোফাইল', icon: UserIcon },
 ];
 
@@ -126,9 +144,20 @@ function toLegacyAddaProfile(user: ServerUser): UserProfile {
   };
 }
 
+function getInitialPageFromPath(): AppPage {
+  if (typeof window === 'undefined') return 'home';
+  const p = window.location.pathname.replace(/\/+$/, '');
+  if (p === '/terms') return 'terms';
+  if (p === '/privacy') return 'privacy';
+  return 'home';
+}
+
 export default function App() {
+  const [isAffiliateRoute, setIsAffiliateRoute] = useState<boolean>(() =>
+    typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '').startsWith('/affiliate')
+  );
   const [lang, setLang] = useState<Lang>(() => loadSavedLang());
-  const [page, setPage] = useState<AppPage>('home');
+  const [page, setPage] = useState<AppPage>(() => getInitialPageFromPath());
   const [taskRouteOpts, setTaskRouteOpts] = useState<{
     taskTab: 'micro' | 'partners' | 'videos';
     category: string;
@@ -142,6 +171,7 @@ export default function App() {
   const [featuredTasks, setFeaturedTasks] = useState<TaskItem[]>([]);
   const [recentTransactions, setRecentTransactions] = useState<TransactionItem[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [dashLoading, setDashLoading] = useState(false);
   const [dashError, setDashError] = useState<string | null>(null);
@@ -161,6 +191,30 @@ export default function App() {
   const [roomMessagesMap, setRoomMessagesMap] = useState<Record<string, AddaMessageRecord[]>>({});
   const [roomGiftsMap, setRoomGiftsMap] = useState<Record<string, AddaGiftRecord[]>>({});
 
+  // Social, Messaging, Calls & Live Streaming state
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
+  const [incomingMessageTick, setIncomingMessageTick] = useState(0);
+  const [feedRefreshTick, setFeedRefreshTick] = useState(0);
+  const [chatTargetUser, setChatTargetUser] = useState<PublicProfileSummary | null>(null);
+  const [profileModalUid, setProfileModalUid] = useState<string | null>(null);
+
+  const [liveStreams, setLiveStreams] = useState<LiveStreamItem[]>([]);
+  const [liveConfigured, setLiveConfigured] = useState(false);
+  const [canGoLive, setCanGoLive] = useState(false);
+  const [activeLiveStream, setActiveLiveStream] = useState<LiveStreamItem | null>(null);
+  const [showStartLiveModal, setShowStartLiveModal] = useState(false);
+  const [liveTitle, setLiveTitle] = useState('');
+  const [liveDesc, setLiveDesc] = useState('');
+  const [startingLive, setStartingLive] = useState(false);
+
+  const [callState, setCallState] = useState<{
+    mode: 'confirm' | 'active' | 'incoming' | 'summary';
+    callType: 'audio' | 'video';
+    targetUser?: PublicProfileSummary;
+    call?: CallItem | null;
+    summary?: { durationSeconds: number; pointsCharged: number; reason?: string } | null;
+  } | null>(null);
+
   const headerTapCountRef = useRef(0);
   const headerTapTimerRef = useRef<number | null>(null);
 
@@ -177,6 +231,24 @@ export default function App() {
     });
   }, []);
 
+  const navigatePath = useCallback((path: '/terms' | '/privacy' | '/') => {
+    const nextPage: AppPage = path === '/terms' ? 'terms' : path === '/privacy' ? 'privacy' : 'home';
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setPage(nextPage);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setIsAffiliateRoute(window.location.pathname.replace(/\/+$/, '').startsWith('/affiliate'));
+      setPage(getInitialPageFromPath());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const handleNavigate = useCallback(
     (nextPage: AppPage, opts?: { taskTab?: 'micro' | 'partners' | 'videos'; category?: string }) => {
       if (opts) {
@@ -184,6 +256,11 @@ export default function App() {
           taskTab: opts.taskTab ?? 'micro',
           category: opts.category ?? 'all',
         });
+      }
+      const targetPath =
+        nextPage === 'terms' ? '/terms' : nextPage === 'privacy' ? '/privacy' : '/';
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, '', targetPath);
       }
       setPage(nextPage);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -203,6 +280,7 @@ export default function App() {
       setFeaturedTasks(data.featuredTasks);
       setRecentTransactions(data.recentTransactions);
       setNotifications(data.notifications);
+      setNotices(Array.isArray(data.notices) ? data.notices : []);
       setUnreadCount(data.unreadCount);
     } catch (err) {
       setDashError(err instanceof Error ? err.message : 'Unable to load dashboard.');
@@ -210,6 +288,109 @@ export default function App() {
       setDashLoading(false);
     }
   }, []);
+
+  const loadSocialMeta = useCallback(async () => {
+    try {
+      const [unreadRes, liveRes] = await Promise.all([
+        api.unreadMessagesCount(),
+        api.liveStreams(),
+      ]);
+      setUnreadMessagesCount(unreadRes.count);
+      setLiveStreams(liveRes.streams);
+      setLiveConfigured(liveRes.liveConfigured);
+      setCanGoLive(liveRes.canGoLive);
+    } catch {
+      // non-fatal
+    }
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      void loadSocialMeta();
+    }
+  }, [user, loadSocialMeta]);
+
+  // Authenticated WebSocket listener for real-time messages, notifications, calls, live & feed updates
+  useEffect(() => {
+    if (!user) return;
+    let closed = false;
+    let ws: WebSocket | null = null;
+    let retryTimer: number | null = null;
+
+    const connect = () => {
+      if (closed) return;
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const token = getUserToken();
+      const qs = token ? `?token=${encodeURIComponent(token)}` : '';
+      ws = new WebSocket(`${protocol}//${window.location.host}/ws${qs}`);
+
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data as string) as { type: string; payload?: Record<string, unknown> };
+          if (msg.type === 'message:new') {
+            setIncomingMessageTick((n) => n + 1);
+            void api.unreadMessagesCount().then((r) => setUnreadMessagesCount(r.count)).catch(() => {});
+          } else if (msg.type === 'notification:new') {
+            void loadDashboard();
+          } else if (msg.type === 'post:created') {
+            setFeedRefreshTick((n) => n + 1);
+          } else if (msg.type === 'live:updated') {
+            void loadSocialMeta();
+          } else if (msg.type === 'call:incoming' && msg.payload) {
+            const incoming = msg.payload as unknown as CallItem;
+            setCallState({
+              mode: 'incoming',
+              callType: incoming.callType === 'video' ? 'video' : 'audio',
+              call: incoming,
+            });
+          } else if (msg.type === 'call:answered' && msg.payload) {
+            const answered = msg.payload as unknown as CallItem;
+            setCallState((prev) =>
+              prev && prev.call?.id === answered.id
+                ? { ...prev, mode: 'active', call: { ...prev.call, ...answered, status: 'answered' } }
+                : prev
+            );
+          } else if (msg.type === 'call:ended' && msg.payload) {
+            const payload = msg.payload as {
+              callId?: string;
+              durationSeconds?: number;
+              pointsCharged?: number;
+              reason?: string;
+            };
+            setCallState((prev) => {
+              if (!prev) return null;
+              if (payload.callId && prev.call && prev.call.id !== payload.callId) return prev;
+              return {
+                ...prev,
+                mode: 'summary',
+                summary: {
+                  durationSeconds: Number(payload.durationSeconds ?? 0),
+                  pointsCharged: Number(payload.pointsCharged ?? 0),
+                  reason: payload.reason,
+                },
+              };
+            });
+            void loadDashboard();
+          }
+        } catch {
+          // ignore malformed messages
+        }
+      };
+
+      ws.onclose = () => {
+        if (!closed) {
+          retryTimer = window.setTimeout(connect, 4000);
+        }
+      };
+    };
+
+    connect();
+    return () => {
+      closed = true;
+      if (retryTimer) window.clearTimeout(retryTimer);
+      if (ws && ws.readyState < 2) ws.close();
+    };
+  }, [user, loadDashboard, loadSocialMeta]);
 
   useEffect(() => {
     let mounted = true;
@@ -302,6 +483,20 @@ export default function App() {
     showToast(lang === 'bn' ? 'লগআউট সম্পন্ন' : 'Signed out');
   };
 
+  if (isAffiliateRoute) {
+    return (
+      <ErrorBoundary>
+        <AffiliateApp
+          onBackToMainApp={() => {
+            window.history.pushState({}, '', '/');
+            setIsAffiliateRoute(false);
+            setPage('home');
+          }}
+        />
+      </ErrorBoundary>
+    );
+  }
+
   if (!sessionReady) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
@@ -341,16 +536,83 @@ export default function App() {
     );
   }
 
+  const isPublicLegalRoute = page === 'terms' || page === 'privacy';
+
+  if (!user && isPublicLegalRoute) {
+    return (
+      <ErrorBoundary>
+        <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
+          <header className="sticky top-0 z-30 h-14 md:h-16 bg-white/95 backdrop-blur-md border-b border-[#E2E8F0]">
+            <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-8">
+              <button
+                type="button"
+                onClick={handleHeaderLogoClick}
+                className="whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-lg select-none"
+              >
+                <EarnKoroLogo size={32} />
+              </button>
+
+              <nav className="hidden sm:flex items-center gap-6 text-sm font-semibold text-[#475569]">
+                <a
+                  href="/terms"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigatePath('/terms');
+                  }}
+                  className={`whitespace-nowrap transition-colors ${page === 'terms' ? 'text-[#1D4ED8]' : 'hover:text-[#0F172A]'}`}
+                >
+                  Terms
+                </a>
+                <a
+                  href="/privacy"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigatePath('/privacy');
+                  }}
+                  className={`whitespace-nowrap transition-colors ${page === 'privacy' ? 'text-[#1D4ED8]' : 'hover:text-[#0F172A]'}`}
+                >
+                  Privacy
+                </a>
+              </nav>
+
+              <button
+                type="button"
+                onClick={() => navigatePath('/')}
+                className="px-4 h-10 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+              >
+                Sign in
+              </button>
+            </div>
+          </header>
+
+          <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-12">
+            {page === 'terms' ? (
+              <TermsPage onBack={() => navigatePath('/')} onNavigatePath={navigatePath} />
+            ) : (
+              <PrivacyPage onBack={() => navigatePath('/')} onNavigatePath={navigatePath} />
+            )}
+          </main>
+
+          <LegalFooter
+            onNavigatePath={navigatePath}
+            summaryText="100 Coins = 1 Taka · bKash / Nagad / Rocket"
+          />
+        </div>
+      </ErrorBoundary>
+    );
+  }
+
   if (!user) {
     return (
       <ErrorBoundary>
         <LoginScreen
           onSuccess={(authedUser) => {
             setUser(authedUser);
-            setPage('home');
+            navigatePath('/');
             void loadDashboard();
           }}
           onSecretAdminTrigger={() => setShowAdminLogin(true)}
+          onNavigatePath={navigatePath}
         />
       </ErrorBoundary>
     );
@@ -392,13 +654,28 @@ export default function App() {
               ))}
             </nav>
 
-            <button
-              type="button"
-              onClick={() => handleNavigate('wallet')}
-              className="px-4 h-10 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-semibold font-mono tabular-nums whitespace-nowrap shrink-0 transition-colors"
-            >
-              {formatBdt(user.availableBdt)}
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleNavigate('messages')}
+                aria-label={bn ? 'মেসেজ' : 'Messages'}
+                className="relative w-10 h-10 rounded-xl border border-[#E2E8F0] bg-white flex items-center justify-center text-[#334155] hover:border-[#1D4ED8] hover:text-[#1D4ED8] transition-colors"
+              >
+                <MessageCircle className="w-4.5 h-4.5" />
+                {unreadMessagesCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#1D4ED8] text-white text-[10px] font-bold flex items-center justify-center font-mono">
+                    {unreadMessagesCount > 9 ? '9+' : unreadMessagesCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate('wallet')}
+                className="px-4 h-10 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-semibold font-mono tabular-nums whitespace-nowrap shrink-0 transition-colors"
+              >
+                {formatBdt(user.availableBdt)}
+              </button>
+            </div>
           </div>
         </header>
 
@@ -424,6 +701,40 @@ export default function App() {
                 setUnreadCount(0);
               }}
               onOpenDownload={() => setShowDownloadModal(true)}
+              unreadMessagesCount={unreadMessagesCount}
+              liveStreams={liveStreams}
+              liveConfigured={liveConfigured}
+              canGoLive={canGoLive}
+              feedRefreshTick={feedRefreshTick}
+              onOpenLive={(stream) => setActiveLiveStream(stream)}
+              onOpenStartLive={() => setShowStartLiveModal(true)}
+              onOpenProfile={(uid) => setProfileModalUid(uid)}
+              onToast={showToast}
+            />
+          )}
+
+          {page === 'notices' && (
+            <div className="ek-page-enter space-y-5">
+              <NoticeBoard
+                notices={notices}
+                lang={lang}
+                paymentGuaranteeConfirmed={Boolean(settings.paymentGuaranteeConfirmed)}
+              />
+            </div>
+          )}
+
+          {page === 'messages' && (
+            <MessagesPage
+              user={user}
+              lang={lang}
+              initialTarget={chatTargetUser}
+              incomingMessageTick={incomingMessageTick}
+              onStartCall={(target, callType) =>
+                setCallState({ mode: 'confirm', callType, targetUser: target })
+              }
+              onOpenProfile={(uid) => setProfileModalUid(uid)}
+              onUnreadChanged={setUnreadMessagesCount}
+              onToast={showToast}
             />
           )}
 
@@ -479,6 +790,14 @@ export default function App() {
           )}
 
           {page === 'legal' && <LegalPage lang={lang} onNavigate={handleNavigate} />}
+
+          {page === 'terms' && (
+            <TermsPage onBack={() => navigatePath('/')} onNavigatePath={navigatePath} />
+          )}
+
+          {page === 'privacy' && (
+            <PrivacyPage onBack={() => navigatePath('/')} onNavigatePath={navigatePath} />
+          )}
 
           {page === 'adda' && (
             <AddaRoomPage
@@ -606,25 +925,16 @@ export default function App() {
           )}
         </main>
 
-        <footer className="hidden lg:block border-t border-[#E2E8F0] bg-white">
-          <div className="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between gap-4 text-xs text-[#64748B]">
-            <EarnKoroLogo size={24} />
-            <p>
-              {settings.conversionPointsPer10Bdt} pts = ৳10 · Withdrawal window: {withdrawalWindow.startDay}th–{withdrawalWindow.endDay}th (Asia/Dhaka)
-            </p>
-            <button
-              type="button"
-              onClick={() => handleNavigate('legal')}
-              className="hover:text-[#1D4ED8] font-medium"
-            >
-              {bn ? 'প্রাইভেসি ও শর্তাবলি' : 'Privacy & Terms'}
-            </button>
-          </div>
-        </footer>
+        <div className="pb-16 lg:pb-0">
+          <LegalFooter
+            onNavigatePath={navigatePath}
+            summaryText="100 Coins = 1 Taka · bKash / Nagad / Rocket"
+          />
+        </div>
 
-        {/* Mobile Bottom Navigation (5 Tabs: Home, Tasks, Wallet, Withdraw, Profile) */}
+        {/* Mobile Bottom Navigation */}
         <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] pb-safe">
-          <div className="grid grid-cols-5 h-full items-center">
+          <div className="grid grid-cols-6 h-full items-center">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = page === item.id || (item.id === 'wallet' && page === 'convert');
@@ -638,7 +948,7 @@ export default function App() {
                   }`}
                 >
                   <Icon className="w-5 h-5" strokeWidth={active ? 2.4 : 1.9} />
-                  <span className="text-[11px] font-semibold tracking-tight truncate max-w-full px-1">
+                  <span className="text-[10px] sm:text-[11px] font-semibold tracking-tight truncate max-w-full px-0.5">
                     {bn ? item.bn : item.en}
                   </span>
                 </button>
@@ -683,6 +993,133 @@ export default function App() {
                 <span>Download</span>
               </button>
             </div>
+          </div>
+        )}
+
+        {/* Public User Profile Modal */}
+        {profileModalUid && (
+          <UserProfileModal
+            targetUid={profileModalUid}
+            lang={lang}
+            onClose={() => setProfileModalUid(null)}
+            onMessage={(target) => {
+              setChatTargetUser(target);
+              handleNavigate('messages');
+            }}
+            onStartCall={(target, callType) =>
+              setCallState({ mode: 'confirm', callType, targetUser: target })
+            }
+            onToast={showToast}
+          />
+        )}
+
+        {/* Point-Based Call Modal */}
+        {callState && (
+          <CallModal
+            user={user}
+            lang={lang}
+            mode={callState.mode}
+            targetUser={callState.targetUser}
+            callType={callState.callType}
+            call={callState.call}
+            summary={callState.summary}
+            onClose={() => setCallState(null)}
+            onUserUpdated={setUser}
+            onCallStarted={(started) =>
+              setCallState((prev) => (prev ? { ...prev, mode: 'active', call: started } : null))
+            }
+            onCallEnded={(summary) =>
+              setCallState((prev) => (prev ? { ...prev, mode: 'summary', summary } : null))
+            }
+            onToast={showToast}
+          />
+        )}
+
+        {/* Live Stream Viewer/Host Modal */}
+        {activeLiveStream && (
+          <LiveStreamModal
+            stream={activeLiveStream}
+            lang={lang}
+            liveConfigured={liveConfigured}
+            onClose={() => setActiveLiveStream(null)}
+            onEnded={() => void loadSocialMeta()}
+            onToast={showToast}
+          />
+        )}
+
+        {/* Start Live Modal */}
+        {showStartLiveModal && (
+          <div
+            className="fixed inset-0 z-50 bg-[#0F172A]/60 backdrop-blur-xs flex items-center justify-center p-4"
+            onClick={() => setShowStartLiveModal(false)}
+          >
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!liveTitle.trim()) return;
+                setStartingLive(true);
+                try {
+                  const res = await api.startLive({ title: liveTitle.trim(), description: liveDesc.trim() });
+                  setShowStartLiveModal(false);
+                  setLiveTitle('');
+                  setLiveDesc('');
+                  setActiveLiveStream(res.stream);
+                  void loadSocialMeta();
+                } catch (err) {
+                  showToast(err instanceof Error ? err.message : 'Unable to start live stream.');
+                } finally {
+                  setStartingLive(false);
+                }
+              }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm bg-white rounded-3xl border border-[#E2E8F0] p-6 shadow-2xl space-y-4 text-xs"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Radio className="w-5 h-5 text-rose-600" />
+                  <h3 className="text-base font-bold text-[#0F172A]">
+                    {bn ? 'লাইভ শুরু করুন' : 'Start Live Stream'}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowStartLiveModal(false)}
+                  aria-label="Close"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-[#64748B] hover:bg-[#F1F5F9]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              {!liveConfigured && (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-amber-900 leading-relaxed">
+                  {bn
+                    ? 'ভিডিও স্ট্রিমিং প্রোভাইডার (LiveKit/Agora/Mux) সার্ভারে কনফিগার করা হয়নি। কনফিগার করার পর লাইভ ভিডিও চালু হবে।'
+                    : 'Live streaming provider (LiveKit/Agora/Mux) is not configured on the server yet.'}
+                </div>
+              )}
+              <input
+                type="text"
+                required
+                value={liveTitle}
+                onChange={(e) => setLiveTitle(e.target.value)}
+                placeholder={bn ? 'লাইভের শিরোনাম' : 'Live title'}
+                className="w-full h-10 px-3.5 rounded-xl border border-[#CBD5E1]"
+              />
+              <textarea
+                rows={2}
+                value={liveDesc}
+                onChange={(e) => setLiveDesc(e.target.value)}
+                placeholder={bn ? 'সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)' : 'Short description (optional)'}
+                className="w-full p-3 rounded-xl border border-[#CBD5E1]"
+              />
+              <button
+                type="submit"
+                disabled={startingLive || !liveConfigured}
+                className="w-full h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold disabled:opacity-50"
+              >
+                {startingLive ? (bn ? 'শুরু হচ্ছে...' : 'Starting...') : bn ? 'লাইভ চালু করুন' : 'Go Live'}
+              </button>
+            </form>
           </div>
         )}
 
