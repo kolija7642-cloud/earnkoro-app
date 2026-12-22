@@ -569,13 +569,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#0F172A] text-slate-200 w-64 shrink-0">
-      <div className="p-5 border-b border-slate-800 flex items-center justify-between">
+    <div className="flex flex-col h-full bg-[#0B0B0D] text-[#D4D4D8] w-64 shrink-0">
+      <div className="p-5 border-b border-[#26262B] flex items-center justify-between">
         <EarnKoroLogo size={28} inverted />
         <button
           type="button"
           onClick={() => setMobileMenu(false)}
-          className="lg:hidden text-slate-400 hover:text-white"
+          className="lg:hidden text-[#A1A1AA] hover:text-white"
         >
           <X className="w-5 h-5" />
         </button>
@@ -594,8 +594,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
               }}
               className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
                 active
-                  ? 'bg-[#1D4ED8] text-white'
-                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  ? 'bg-[#D4AF37] text-[#0B0B0D]'
+                  : 'text-[#A1A1AA] hover:bg-[#1E1E22] hover:text-white'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
@@ -604,7 +604,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
           );
         })}
       </nav>
-      <div className="p-3 border-t border-slate-800">
+      <div className="p-3 border-t border-[#26262B]">
         <button
           type="button"
           onClick={handleLogout}
@@ -618,7 +618,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
   );
 
   return (
-    <div className="min-h-screen bg-[#F1F5F9] flex text-[#0F172A]">
+    <div className="min-h-screen bg-[#0B0B0D] flex text-[#F5F5F5]">
       <aside className="hidden lg:block sticky top-0 h-screen">{sidebarContent}</aside>
 
       {mobileMenu && (
@@ -631,30 +631,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-14 bg-white border-b border-[#E2E8F0] px-4 sm:px-6 flex items-center justify-between">
+        <header className="sticky top-0 z-30 h-14 bg-[#171719] border-b border-[#26262B] px-4 sm:px-6 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileMenu(true)}
-              className="lg:hidden w-9 h-9 rounded-lg border border-[#E2E8F0] flex items-center justify-center"
+              className="lg:hidden w-9 h-9 rounded-lg border border-[#26262B] flex items-center justify-center"
             >
               <Menu className="w-4.5 h-4.5" />
             </button>
-            <h1 className="text-base font-bold text-[#0F172A] capitalize">
+            <h1 className="text-base font-bold text-[#F5F5F5] capitalize">
               {NAV_ITEMS.find((n) => n.id === section)?.label}
             </h1>
           </div>
           <div className="flex items-center gap-2">
             <a
               href="/api/admin/backup"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border border-[#CBD5E1] text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border border-[#26262B] text-xs font-semibold text-[#D4D4D8] hover:bg-[#111114]"
             >
               <Database className="w-3.5 h-3.5" />
               Backup JSON
             </a>
             <a
               href="/api/admin/transactions.csv"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border border-[#CBD5E1] text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border border-[#26262B] text-xs font-semibold text-[#D4D4D8] hover:bg-[#111114]"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
               CSV
@@ -664,14 +664,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
 
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
           {loading ? (
-            <p className="text-xs text-[#64748B] py-12 text-center">Loading admin overview...</p>
+            <p className="text-xs text-[#A1A1AA] py-12 text-center">Loading admin overview...</p>
           ) : error ? (
-            <div className="bg-white rounded-2xl border border-rose-200 p-6 text-center space-y-3">
-              <p className="text-sm font-semibold text-rose-700">{error}</p>
+            <div className="bg-[#171719] rounded-2xl border border-rose-500/30 p-6 text-center space-y-3">
+              <p className="text-sm font-semibold text-rose-400">{error}</p>
               <button
                 type="button"
                 onClick={loadOverview}
-                className="px-4 py-2 rounded-lg bg-[#1D4ED8] text-white text-xs font-semibold"
+                className="px-4 py-2 rounded-lg bg-[#D4AF37] text-[#0B0B0D] text-xs font-semibold"
               >
                 Retry
               </button>
@@ -692,9 +692,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                       { label: 'Pending Withdrawals', value: stats.pendingWithdrawals },
                       { label: 'Net Earnings', value: formatBdt(stats.netEarningsBdt) },
                     ].map((kpi) => (
-                      <div key={kpi.label} className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-1.5">
-                        <p className="text-xs text-[#64748B]">{kpi.label}</p>
-                        <p className="text-2xl font-extrabold font-mono tabular-nums text-[#0F172A]">
+                      <div key={kpi.label} className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 space-y-1.5">
+                        <p className="text-xs text-[#A1A1AA]">{kpi.label}</p>
+                        <p className="text-2xl font-extrabold font-mono tabular-nums text-[#F5F5F5]">
                           {kpi.value}
                         </p>
                       </div>
@@ -702,14 +702,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                   </div>
 
                   {windowInfo && (
-                    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 flex flex-wrap items-center justify-between gap-3 text-xs">
                       <div>
-                        <p className="font-bold text-[#0F172A]">Monthly Withdrawal Window (Asia/Dhaka)</p>
-                        <p className="text-[#64748B] mt-0.5">
+                        <p className="font-bold text-[#F5F5F5]">Monthly Withdrawal Window (Asia/Dhaka)</p>
+                        <p className="text-[#A1A1AA] mt-0.5">
                           Day {windowInfo.startDay} (12:00 AM) – Day {windowInfo.endDay} (11:59 PM) BST
                         </p>
                       </div>
-                      <span className={`font-semibold ${windowInfo.isOpen ? 'text-[#059669]' : 'text-[#1D4ED8]'}`}>
+                      <span className={`font-semibold ${windowInfo.isOpen ? 'text-emerald-400' : 'text-[#D4AF37]'}`}>
                         {windowInfo.isOpen ? 'Open Now' : `Closed · Next: ${windowInfo.nextOpenLabelEn}`}
                       </span>
                     </div>
@@ -721,19 +721,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
               {section === 'users' && (
                 <div className="space-y-4">
                   <div className="relative max-w-md">
-                    <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-[#A1A1AA] absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={userSearch}
                       onChange={(e) => setUserSearch(e.target.value)}
                       placeholder="Search by name, mobile, or role..."
-                      className="w-full h-11 pl-10 pr-4 rounded-xl border border-[#CBD5E1] bg-white text-sm"
+                      className="w-full h-11 pl-10 pr-4 rounded-xl border border-[#26262B] bg-[#171719] text-sm"
                     />
                   </div>
-                  <div className="bg-white rounded-2xl border border-[#E2E8F0] overflow-x-auto">
+                  <div className="bg-[#171719] rounded-2xl border border-[#26262B] overflow-x-auto">
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
-                        <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#64748B]">
+                        <tr className="bg-[#111114] border-b border-[#26262B] text-[#A1A1AA]">
                           <th className="py-3 px-4">User</th>
                           <th className="py-3 px-4">Role</th>
                           <th className="py-3 px-4 text-right">Points</th>
@@ -741,19 +741,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                           <th className="py-3 px-4 text-right">Actions</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#F1F5F9]">
+                      <tbody className="divide-y divide-[#26262B]">
                         {filteredUsers.length === 0 ? (
                           <tr>
-                            <td colSpan={5} className="py-10 text-center text-[#64748B]">No registered users found.</td>
+                            <td colSpan={5} className="py-10 text-center text-[#A1A1AA]">No registered users found.</td>
                           </tr>
                         ) : (
                           filteredUsers.map((u) => (
                             <tr key={u.uid}>
                               <td className="py-3 px-4">
-                                <p className="font-semibold text-[#0F172A]">{u.name}</p>
-                                <p className="font-mono text-[11px] text-[#64748B]">{u.mobileLocal}</p>
+                                <p className="font-semibold text-[#F5F5F5]">{u.name}</p>
+                                <p className="font-mono text-[11px] text-[#A1A1AA]">{u.mobileLocal}</p>
                                 {multipleAccountUserIds.has(u.uid) && (
-                                  <p className="text-[11px] font-bold text-rose-600 mt-0.5">
+                                  <p className="text-[11px] font-bold text-rose-400 mt-0.5">
                                     Multiple Accounts Detected
                                   </p>
                                 )}
@@ -766,7 +766,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                                     flash('Role updated.');
                                     await loadOverview();
                                   }}
-                                  className="px-2 py-1 rounded-lg border border-[#CBD5E1] text-xs bg-white"
+                                  className="px-2 py-1 rounded-lg border border-[#26262B] text-xs bg-[#171719]"
                                 >
                                   <option value="user">user</option>
                                   <option value="agent">agent</option>
@@ -782,7 +782,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                                 <button
                                   type="button"
                                   onClick={() => handleOpenSendNotice({ uid: u.uid, name: u.name, mobileLocal: u.mobileLocal })}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#BFDBFE] text-[#1D4ED8] text-[11px] font-semibold hover:bg-[#EFF6FF]"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D4AF37]/30 text-[#D4AF37] text-[11px] font-semibold hover:bg-[#D4AF37]/12"
                                 >
                                   <Megaphone className="w-3 h-3" />
                                   Send Notice
@@ -798,8 +798,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                                   }}
                                   className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold ${
                                     u.blocked
-                                      ? 'border-[#A7F3D0] text-[#059669] hover:bg-[#ECFDF5]'
-                                      : 'border-rose-200 text-rose-600 hover:bg-rose-50'
+                                      ? 'border-[#D4AF37]/30 text-emerald-400 hover:bg-[#D4AF37]/12'
+                                      : 'border-rose-500/30 text-rose-400 hover:bg-rose-500/10'
                                   }`}
                                 >
                                   <Ban className="w-3 h-3" />
@@ -812,7 +812,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                                     flash('User deleted.');
                                     await loadOverview();
                                   }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 text-[11px] font-semibold"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-500/30 text-rose-400 text-[11px] font-semibold"
                                 >
                                   <Trash2 className="w-3 h-3" />
                                 </button>
@@ -829,12 +829,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
               {/* TASKS & VIDEOS */}
               {section === 'tasks' && (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  <form onSubmit={handleCreateTask} className="lg:col-span-5 bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
-                    <h2 className="text-sm font-bold text-[#0F172A]">Publish Funded Task / Video</h2>
+                  <form onSubmit={handleCreateTask} className="lg:col-span-5 bg-[#171719] rounded-2xl border border-[#26262B] p-5 space-y-3">
+                    <h2 className="text-sm font-bold text-[#F5F5F5]">Publish Funded Task / Video</h2>
                     <select
                       value={taskForm.category}
                       onChange={(e) => setTaskForm({ ...taskForm, category: e.target.value })}
-                      className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] text-xs bg-white"
+                      className="w-full h-10 px-3 rounded-lg border border-[#26262B] text-xs bg-[#171719]"
                     >
                       {TASK_CATEGORIES.map((c) => (
                         <option key={c} value={c}>{c.replace(/_/g, ' ')}</option>
@@ -846,14 +846,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                       value={taskForm.title}
                       onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })}
                       placeholder="Task title (English)"
-                      className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] text-xs"
+                      className="w-full h-10 px-3 rounded-lg border border-[#26262B] text-xs"
                     />
                     <input
                       type="text"
                       value={taskForm.titleBn}
                       onChange={(e) => setTaskForm({ ...taskForm, titleBn: e.target.value })}
                       placeholder="Task title (Bangla, optional)"
-                      className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] text-xs"
+                      className="w-full h-10 px-3 rounded-lg border border-[#26262B] text-xs"
                     />
                     <textarea
                       rows={3}
@@ -861,58 +861,58 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                       value={taskForm.instructions}
                       onChange={(e) => setTaskForm({ ...taskForm, instructions: e.target.value })}
                       placeholder="Clear instructions & acceptance criteria"
-                      className="w-full p-3 rounded-lg border border-[#CBD5E1] text-xs"
+                      className="w-full p-3 rounded-lg border border-[#26262B] text-xs"
                     />
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <label className="text-[10px] text-[#64748B]">Verified Revenue / Completion (৳)</label>
+                        <label className="text-[10px] text-[#A1A1AA]">Verified Revenue / Completion (৳)</label>
                         <input
                           type="number"
                           min={1}
                           value={taskForm.verifiedRevenueBdt}
                           onChange={(e) => setTaskForm({ ...taskForm, verifiedRevenueBdt: Number(e.target.value) })}
-                          className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] text-xs font-mono"
+                          className="w-full h-10 px-3 rounded-lg border border-[#26262B] text-xs font-mono"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] text-[#64748B]">Total Funded Budget (৳)</label>
+                        <label className="text-[10px] text-[#A1A1AA]">Total Funded Budget (৳)</label>
                         <input
                           type="number"
                           min={1}
                           value={taskForm.fundedBudgetBdt}
                           onChange={(e) => setTaskForm({ ...taskForm, fundedBudgetBdt: Number(e.target.value) })}
-                          className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] text-xs font-mono"
+                          className="w-full h-10 px-3 rounded-lg border border-[#26262B] text-xs font-mono"
                         />
                       </div>
                     </div>
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="text-[10px] text-[#64748B]">Quantity</label>
+                        <label className="text-[10px] text-[#A1A1AA]">Quantity</label>
                         <input
                           type="number"
                           min={1}
                           value={taskForm.quantity}
                           onChange={(e) => setTaskForm({ ...taskForm, quantity: Number(e.target.value) })}
-                          className="w-full h-10 px-2.5 rounded-lg border border-[#CBD5E1] text-xs font-mono"
+                          className="w-full h-10 px-2.5 rounded-lg border border-[#26262B] text-xs font-mono"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] text-[#64748B]">Est. min</label>
+                        <label className="text-[10px] text-[#A1A1AA]">Est. min</label>
                         <input
                           type="number"
                           min={1}
                           value={taskForm.estimatedMinutes}
                           onChange={(e) => setTaskForm({ ...taskForm, estimatedMinutes: Number(e.target.value) })}
-                          className="w-full h-10 px-2.5 rounded-lg border border-[#CBD5E1] text-xs font-mono"
+                          className="w-full h-10 px-2.5 rounded-lg border border-[#26262B] text-xs font-mono"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] text-[#64748B]">Deadline</label>
+                        <label className="text-[10px] text-[#A1A1AA]">Deadline</label>
                         <input
                           type="date"
                           value={taskForm.deadline}
                           onChange={(e) => setTaskForm({ ...taskForm, deadline: e.target.value })}
-                          className="w-full h-10 px-2 rounded-lg border border-[#CBD5E1] text-xs"
+                          className="w-full h-10 px-2 rounded-lg border border-[#26262B] text-xs"
                         />
                       </div>
                     </div>
@@ -923,7 +923,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                           value={taskForm.videoUrl}
                           onChange={(e) => setTaskForm({ ...taskForm, videoUrl: e.target.value })}
                           placeholder="Direct sponsored video URL (https://...)"
-                          className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] text-xs"
+                          className="w-full h-10 px-3 rounded-lg border border-[#26262B] text-xs"
                         />
                         <div className="grid grid-cols-2 gap-2">
                           <input
@@ -932,7 +932,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                             value={taskForm.durationSeconds}
                             onChange={(e) => setTaskForm({ ...taskForm, durationSeconds: Number(e.target.value) })}
                             placeholder="Seconds"
-                            className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] text-xs font-mono"
+                            className="w-full h-10 px-3 rounded-lg border border-[#26262B] text-xs font-mono"
                           />
                           <input
                             type="number"
@@ -940,12 +940,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                             value={taskForm.dailyLimitPerUser}
                             onChange={(e) => setTaskForm({ ...taskForm, dailyLimitPerUser: Number(e.target.value) })}
                             placeholder="Daily limit"
-                            className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] text-xs font-mono"
+                            className="w-full h-10 px-3 rounded-lg border border-[#26262B] text-xs font-mono"
                           />
                         </div>
                       </div>
                     )}
-                    <p className="text-[11px] text-[#475569] bg-[#F8FAFC] p-2.5 rounded-lg font-mono">
+                    <p className="text-[11px] text-[#A1A1AA] bg-[#111114] p-2.5 rounded-lg font-mono">
                       Split preview: User {settingsForm.userSharePct}% ({Math.floor(((taskForm.verifiedRevenueBdt * settingsForm.userSharePct) / 100) * (settingsForm.conversionPointsPer10Bdt / 10))} pts) · Agent {settingsForm.agentSharePct}% · Platform {settingsForm.platformSharePct}%
                     </p>
                     <label className="flex items-center gap-2 text-xs">
@@ -958,24 +958,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                     </label>
                     <button
                       type="submit"
-                      className="w-full h-10 rounded-lg bg-[#059669] text-white text-xs font-semibold hover:bg-[#047857]"
+                      className="w-full h-10 rounded-lg bg-[#D4AF37] text-[#0B0B0D] text-xs font-semibold hover:bg-[#E8C158]"
                     >
                       Publish Funded Task
                     </button>
                   </form>
 
-                  <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] divide-y divide-[#F1F5F9]">
-                    <div className="p-4 border-b border-[#E2E8F0] text-sm font-bold">
+                  <div className="lg:col-span-7 bg-[#171719] rounded-2xl border border-[#26262B] divide-y divide-[#26262B]">
+                    <div className="p-4 border-b border-[#26262B] text-sm font-bold">
                       Published Tasks ({tasks.length})
                     </div>
                     {tasks.length === 0 ? (
-                      <p className="p-8 text-center text-xs text-[#64748B]">No tasks published yet.</p>
+                      <p className="p-8 text-center text-xs text-[#A1A1AA]">No tasks published yet.</p>
                     ) : (
                       tasks.map((t) => (
                         <div key={t.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                           <div className="min-w-0">
-                            <p className="font-bold text-[#0F172A] truncate">{t.title}</p>
-                            <p className="text-[#64748B]">
+                            <p className="font-bold text-[#F5F5F5] truncate">{t.title}</p>
+                            <p className="text-[#A1A1AA]">
                               {t.category} · {formatPts(t.rewardPoints)} · {t.completedCount}/{t.quantity} done · Spent {formatBdt(t.spentBudgetBdt)}/{formatBdt(t.fundedBudgetBdt)}
                             </p>
                           </div>
@@ -987,7 +987,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                                 await loadOverview();
                                 onDataChanged();
                               }}
-                              className="px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] font-semibold"
+                              className="px-2.5 py-1.5 rounded-lg border border-[#26262B] font-semibold"
                             >
                               {t.status === 'active' ? 'Pause' : 'Activate'}
                             </button>
@@ -998,7 +998,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                                 await loadOverview();
                                 onDataChanged();
                               }}
-                              className="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 font-semibold"
+                              className="px-2.5 py-1.5 rounded-lg border border-rose-500/30 text-rose-400 font-semibold"
                             >
                               Delete
                             </button>
@@ -1012,23 +1012,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
 
               {/* SUBMISSIONS */}
               {section === 'submissions' && (
-                <div className="bg-white rounded-2xl border border-[#E2E8F0] divide-y divide-[#F1F5F9]">
+                <div className="bg-[#171719] rounded-2xl border border-[#26262B] divide-y divide-[#26262B]">
                   {submissions.length === 0 ? (
-                    <p className="p-10 text-center text-xs text-[#64748B]">No task submissions yet.</p>
+                    <p className="p-10 text-center text-xs text-[#A1A1AA]">No task submissions yet.</p>
                   ) : (
                     submissions.map((s) => (
                       <div key={s.id} className="p-5 space-y-3 text-xs">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
-                            <p className="text-sm font-bold text-[#0F172A]">{s.taskTitle}</p>
-                            <p className="text-[#64748B]">
+                            <p className="text-sm font-bold text-[#F5F5F5]">{s.taskTitle}</p>
+                            <p className="text-[#A1A1AA]">
                               {s.userName} ({s.userMobile}) · {formatDateTime(s.createdAt, 'en')}
                             </p>
                           </div>
-                          <span className="font-semibold capitalize text-[#1D4ED8]">{s.status.replace(/_/g, ' ')}</span>
+                          <span className="font-semibold capitalize text-[#D4AF37]">{s.status.replace(/_/g, ' ')}</span>
                         </div>
                         {s.textContent && (
-                          <p className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3 text-[#334155] whitespace-pre-wrap">
+                          <p className="bg-[#111114] border border-[#26262B] rounded-xl p-3 text-[#D4D4D8] whitespace-pre-wrap">
                             {s.textContent}
                           </p>
                         )}
@@ -1036,7 +1036,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                           <a
                             href={s.attachmentDataUrl}
                             download={s.attachmentName}
-                            className="inline-flex items-center gap-1.5 text-[#1D4ED8] font-semibold hover:underline"
+                            className="inline-flex items-center gap-1.5 text-[#D4AF37] font-semibold hover:underline"
                           >
                             <Download className="w-3.5 h-3.5" />
                             {s.attachmentName}
@@ -1049,26 +1049,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                               value={reviewNotes[s.id] || ''}
                               onChange={(e) => setReviewNotes({ ...reviewNotes, [s.id]: e.target.value })}
                               placeholder="Review note (optional)"
-                              className="flex-1 min-w-[200px] h-9 px-3 rounded-lg border border-[#CBD5E1] text-xs"
+                              className="flex-1 min-w-[200px] h-9 px-3 rounded-lg border border-[#26262B] text-xs"
                             />
                             <button
                               type="button"
                               onClick={() => handleReview(s.id, 'approved')}
-                              className="px-3 h-9 rounded-lg bg-[#059669] text-white font-semibold"
+                              className="px-3 h-9 rounded-lg bg-[#D4AF37] text-[#0B0B0D] font-semibold"
                             >
                               Approve
                             </button>
                             <button
                               type="button"
                               onClick={() => handleReview(s.id, 'revision_requested')}
-                              className="px-3 h-9 rounded-lg bg-[#1D4ED8] text-white font-semibold"
+                              className="px-3 h-9 rounded-lg bg-[#D4AF37] text-[#0B0B0D] font-semibold"
                             >
                               Request Revision
                             </button>
                             <button
                               type="button"
                               onClick={() => handleReview(s.id, 'rejected')}
-                              className="px-3 h-9 rounded-lg bg-rose-600 text-white font-semibold"
+                              className="px-3 h-9 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-400 font-semibold"
                             >
                               Reject
                             </button>
@@ -1084,17 +1084,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
               {section === 'partners' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {partners.map((p) => (
-                    <div key={p.id} className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3 text-xs">
+                    <div key={p.id} className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 space-y-3 text-xs">
                       <div className="flex items-start justify-between">
                         <div>
-                          <h3 className="text-sm font-bold text-[#0F172A]">{p.name}</h3>
-                          <p className="text-[#64748B] capitalize">{p.type} · Env: {p.configured ? 'Configured' : 'Missing secrets'}</p>
+                          <h3 className="text-sm font-bold text-[#F5F5F5]">{p.name}</h3>
+                          <p className="text-[#A1A1AA] capitalize">{p.type} · Env: {p.configured ? 'Configured' : 'Missing secrets'}</p>
                         </div>
-                        <span className={`font-semibold ${p.configured && p.enabledByAdmin ? 'text-[#059669]' : 'text-[#64748B]'}`}>
+                        <span className={`font-semibold ${p.configured && p.enabledByAdmin ? 'text-emerald-400' : 'text-[#A1A1AA]'}`}>
                           {p.configured && p.enabledByAdmin ? 'Live' : 'Disabled'}
                         </span>
                       </div>
-                      <p className="font-mono text-[11px] text-[#1D4ED8] break-all">
+                      <p className="font-mono text-[11px] text-[#D4AF37] break-all">
                         Secrets: {p.requiredEnvVars.join(', ')}
                       </p>
                       <div className="flex flex-wrap gap-3 pt-1">
@@ -1130,22 +1130,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
 
               {/* WITHDRAWALS */}
               {section === 'withdrawals' && (
-                <div className="bg-white rounded-2xl border border-[#E2E8F0] divide-y divide-[#F1F5F9]">
+                <div className="bg-[#171719] rounded-2xl border border-[#26262B] divide-y divide-[#26262B]">
                   {withdrawals.length === 0 ? (
-                    <p className="p-10 text-center text-xs text-[#64748B]">No withdrawal requests yet.</p>
+                    <p className="p-10 text-center text-xs text-[#A1A1AA]">No withdrawal requests yet.</p>
                   ) : (
                     withdrawals.map((w) => (
                       <div key={w.id} className="p-5 space-y-2.5 text-xs">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
-                            <p className="text-sm font-bold text-[#0F172A]">
+                            <p className="text-sm font-bold text-[#F5F5F5]">
                               {w.userName} · {w.method} <span className="font-mono">{w.accountNumber}</span>
                             </p>
-                            <p className="text-[#64748B]">
+                            <p className="text-[#A1A1AA]">
                               {w.id} · Month {w.monthKey} · Gross {formatBdt(w.amountBdt)} · Fee {formatBdt(w.feeBdt)} · Net {formatBdt(w.netBdt)}
                             </p>
                           </div>
-                          <span className="font-bold capitalize text-[#1D4ED8]">{w.status.replace(/_/g, ' ')}</span>
+                          <span className="font-bold capitalize text-[#D4AF37]">{w.status.replace(/_/g, ' ')}</span>
                         </div>
                         {w.status !== 'paid' && w.status !== 'rejected' && (
                           <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -1154,26 +1154,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                               value={paymentRefs[w.id] || ''}
                               onChange={(e) => setPaymentRefs({ ...paymentRefs, [w.id]: e.target.value })}
                               placeholder="bKash/Nagad TxID (required for Paid)"
-                              className="flex-1 min-w-[200px] h-9 px-3 rounded-lg border border-[#CBD5E1] font-mono text-xs"
+                              className="flex-1 min-w-[200px] h-9 px-3 rounded-lg border border-[#26262B] font-mono text-xs"
                             />
                             <button
                               type="button"
                               onClick={() => handleWithdrawalAction(w.id, 'under_review')}
-                              className="px-3 h-9 rounded-lg border border-[#CBD5E1] font-semibold"
+                              className="px-3 h-9 rounded-lg border border-[#26262B] font-semibold"
                             >
                               Under Review
                             </button>
                             <button
                               type="button"
                               onClick={() => handleWithdrawalAction(w.id, 'paid')}
-                              className="px-3 h-9 rounded-lg bg-[#059669] text-white font-semibold"
+                              className="px-3 h-9 rounded-lg bg-[#D4AF37] text-[#0B0B0D] font-semibold"
                             >
                               Mark Paid
                             </button>
                             <button
                               type="button"
                               onClick={() => handleWithdrawalAction(w.id, 'rejected')}
-                              className="px-3 h-9 rounded-lg bg-rose-600 text-white font-semibold"
+                              className="px-3 h-9 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-400 font-semibold"
                             >
                               Reject & Refund
                             </button>
@@ -1189,27 +1189,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
               {section === 'social' && (
                 <div className="space-y-6 text-xs">
                   {/* Reports Queue */}
-                  <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
+                  <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <h2 className="text-sm font-bold text-[#0F172A]">
+                      <h2 className="text-sm font-bold text-[#F5F5F5]">
                         User / Post / Live Reports ({socialData.reports.length})
                       </h2>
-                      <span className="text-[11px] font-semibold text-rose-600">
+                      <span className="text-[11px] font-semibold text-rose-400">
                         {socialData.reports.filter((r) => r.status === 'open').length} open
                       </span>
                     </div>
                     {socialData.reports.length === 0 ? (
-                      <p className="py-6 text-center text-[#64748B]">No reports submitted yet.</p>
+                      <p className="py-6 text-center text-[#A1A1AA]">No reports submitted yet.</p>
                     ) : (
-                      <div className="divide-y divide-[#F1F5F9]">
+                      <div className="divide-y divide-[#26262B]">
                         {socialData.reports.map((r) => (
                           <div key={r.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
                             <div className="space-y-0.5 min-w-0 flex-1">
-                              <p className="font-bold text-[#0F172A] capitalize">
-                                {r.targetType} report · <span className="font-mono text-[#64748B]">{r.targetId}</span>
+                              <p className="font-bold text-[#F5F5F5] capitalize">
+                                {r.targetType} report · <span className="font-mono text-[#A1A1AA]">{r.targetId}</span>
                               </p>
-                              <p className="text-[#334155]">{r.reason}</p>
-                              <p className="text-[11px] text-[#64748B]">
+                              <p className="text-[#D4D4D8]">{r.reason}</p>
+                              <p className="text-[11px] text-[#A1A1AA]">
                                 By {r.reporterName} · {formatDateTime(r.createdAt, 'en')} · Status: <span className="font-semibold capitalize">{r.status}</span>
                               </p>
                             </div>
@@ -1222,7 +1222,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                                     flash('Report marked resolved.');
                                     await loadOverview();
                                   }}
-                                  className="px-3 h-8 rounded-lg bg-[#059669] text-white font-semibold"
+                                  className="px-3 h-8 rounded-lg bg-[#D4AF37] text-[#0B0B0D] font-semibold"
                                 >
                                   Resolve
                                 </button>
@@ -1233,7 +1233,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                                     flash('Report dismissed.');
                                     await loadOverview();
                                   }}
-                                  className="px-3 h-8 rounded-lg border border-[#CBD5E1] text-[#334155] font-semibold"
+                                  className="px-3 h-8 rounded-lg border border-[#26262B] text-[#D4D4D8] font-semibold"
                                 >
                                   Dismiss
                                 </button>
@@ -1246,22 +1246,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                   </div>
 
                   {/* Posts Moderation */}
-                  <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
-                    <h2 className="text-sm font-bold text-[#0F172A]">
+                  <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 space-y-3">
+                    <h2 className="text-sm font-bold text-[#F5F5F5]">
                       Social Posts ({socialData.posts.length})
                     </h2>
                     {socialData.posts.length === 0 ? (
-                      <p className="py-6 text-center text-[#64748B]">No posts created yet.</p>
+                      <p className="py-6 text-center text-[#A1A1AA]">No posts created yet.</p>
                     ) : (
-                      <div className="divide-y divide-[#F1F5F9] max-h-96 overflow-y-auto">
+                      <div className="divide-y divide-[#26262B] max-h-96 overflow-y-auto">
                         {socialData.posts.map((p) => (
                           <div key={p.id} className="py-3 flex flex-wrap items-start justify-between gap-3">
                             <div className="space-y-0.5 min-w-0 flex-1">
-                              <p className="font-bold text-[#0F172A]">
-                                {p.authorName} <span className="font-mono text-[11px] font-normal text-[#64748B]">({p.authorMobile})</span>
+                              <p className="font-bold text-[#F5F5F5]">
+                                {p.authorName} <span className="font-mono text-[11px] font-normal text-[#A1A1AA]">({p.authorMobile})</span>
                               </p>
-                              <p className="text-[#334155] line-clamp-2">{p.content || `[${p.mediaType}]`}</p>
-                              <p className="text-[11px] text-[#64748B]">
+                              <p className="text-[#D4D4D8] line-clamp-2">{p.content || `[${p.mediaType}]`}</p>
+                              <p className="text-[11px] text-[#A1A1AA]">
                                 {formatDateTime(p.createdAt, 'en')} · {p.likesCount} likes · {p.commentsCount} comments
                                 {p.removedByAdmin ? ' · REMOVED' : ''}
                               </p>
@@ -1274,7 +1274,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                                   flash('Post removed.');
                                   await loadOverview();
                                 }}
-                                className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg bg-rose-50 text-rose-700 font-semibold hover:bg-rose-100 shrink-0"
+                                className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg bg-rose-500/10 text-rose-400 font-semibold hover:bg-rose-500/20 shrink-0"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                                 Remove
@@ -1287,21 +1287,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                   </div>
 
                   {/* Comments Moderation */}
-                  <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
-                    <h2 className="text-sm font-bold text-[#0F172A]">
+                  <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 space-y-3">
+                    <h2 className="text-sm font-bold text-[#F5F5F5]">
                       Comments ({socialData.comments.length})
                     </h2>
                     {socialData.comments.length === 0 ? (
-                      <p className="py-6 text-center text-[#64748B]">No comments yet.</p>
+                      <p className="py-6 text-center text-[#A1A1AA]">No comments yet.</p>
                     ) : (
-                      <div className="divide-y divide-[#F1F5F9] max-h-72 overflow-y-auto">
+                      <div className="divide-y divide-[#26262B] max-h-72 overflow-y-auto">
                         {socialData.comments.map((c) => (
                           <div key={c.id} className="py-2.5 flex items-center justify-between gap-3">
                             <div className="min-w-0 flex-1">
-                              <p className="font-semibold text-[#0F172A]">
-                                {c.authorName}: <span className="font-normal text-[#334155]">{c.content}</span>
+                              <p className="font-semibold text-[#F5F5F5]">
+                                {c.authorName}: <span className="font-normal text-[#D4D4D8]">{c.content}</span>
                               </p>
-                              <p className="text-[10px] text-[#64748B]">{formatDateTime(c.createdAt, 'en')}</p>
+                              <p className="text-[10px] text-[#A1A1AA]">{formatDateTime(c.createdAt, 'en')}</p>
                             </div>
                             {!c.removedByAdmin && (
                               <button
@@ -1311,7 +1311,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                                   flash('Comment removed.');
                                   await loadOverview();
                                 }}
-                                className="px-2.5 h-7 rounded-lg bg-rose-50 text-rose-700 font-semibold shrink-0"
+                                className="px-2.5 h-7 rounded-lg bg-rose-500/10 text-rose-400 font-semibold shrink-0"
                               >
                                 Delete
                               </button>
@@ -1329,23 +1329,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                 <div className="space-y-6 text-xs">
                   {/* Provider Status */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className={`rounded-2xl border p-5 space-y-1 ${socialData.mediaStatus.rtcConfigured ? 'bg-[#ECFDF5] border-[#A7F3D0]' : 'bg-amber-50 border-amber-200'}`}>
-                      <p className="font-bold text-[#0F172A] flex items-center gap-2">
+                    <div className={`rounded-2xl border p-5 space-y-1 ${socialData.mediaStatus.rtcConfigured ? 'bg-[#D4AF37]/12 border-[#D4AF37]/30' : 'bg-amber-500/10 border-amber-500/30'}`}>
+                      <p className="font-bold text-[#F5F5F5] flex items-center gap-2">
                         <Phone className="w-4 h-4" />
                         Audio / Video Calling Provider
                       </p>
-                      <p className="text-[#334155]">
+                      <p className="text-[#D4D4D8]">
                         {socialData.mediaStatus.rtcConfigured
                           ? `Configured (${socialData.mediaStatus.rtcProvider})`
                           : 'Not configured — set LIVEKIT_URL/API_KEY/API_SECRET, AGORA_APP_ID, or TURN_SERVER_URL in .env. Calls stay safely disabled (0 points charged).'}
                       </p>
                     </div>
-                    <div className={`rounded-2xl border p-5 space-y-1 ${socialData.mediaStatus.liveConfigured ? 'bg-[#ECFDF5] border-[#A7F3D0]' : 'bg-amber-50 border-amber-200'}`}>
-                      <p className="font-bold text-[#0F172A] flex items-center gap-2">
+                    <div className={`rounded-2xl border p-5 space-y-1 ${socialData.mediaStatus.liveConfigured ? 'bg-[#D4AF37]/12 border-[#D4AF37]/30' : 'bg-amber-500/10 border-amber-500/30'}`}>
+                      <p className="font-bold text-[#F5F5F5] flex items-center gap-2">
                         <Radio className="w-4 h-4" />
                         Live Streaming Provider
                       </p>
-                      <p className="text-[#334155]">
+                      <p className="text-[#D4D4D8]">
                         {socialData.mediaStatus.liveConfigured
                           ? `Configured (${socialData.mediaStatus.liveProvider})`
                           : 'Not configured — set LIVEKIT_*, AGORA_*, or MUX_* keys in .env. Going live stays safely disabled until configured.'}
@@ -1366,66 +1366,66 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                         flash(err instanceof Error ? err.message : 'Failed to save settings.');
                       }
                     }}
-                    className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4"
+                    className="bg-[#171719] rounded-2xl border border-[#26262B] p-6 space-y-4"
                   >
-                    <h2 className="text-sm font-bold text-[#0F172A]">Call Point Rates, Live Limits & Notice Board Verification</h2>
+                    <h2 className="text-sm font-bold text-[#F5F5F5]">Call Point Rates, Live Limits & Notice Board Verification</h2>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                       <div>
-                        <label className="block font-semibold text-[#334155] mb-1">Audio Call (pts/min)</label>
+                        <label className="block font-semibold text-[#D4D4D8] mb-1">Audio Call (pts/min)</label>
                         <input
                           type="number"
                           min={0}
                           value={socialSettingsForm.audioCallPointsPerMin}
                           onChange={(e) => setSocialSettingsForm({ ...socialSettingsForm, audioCallPointsPerMin: Number(e.target.value) })}
-                          className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                          className="w-full h-10 px-3 rounded-lg border border-[#26262B] font-mono"
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#334155] mb-1">Video Call (pts/min)</label>
+                        <label className="block font-semibold text-[#D4D4D8] mb-1">Video Call (pts/min)</label>
                         <input
                           type="number"
                           min={0}
                           value={socialSettingsForm.videoCallPointsPerMin}
                           onChange={(e) => setSocialSettingsForm({ ...socialSettingsForm, videoCallPointsPerMin: Number(e.target.value) })}
-                          className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                          className="w-full h-10 px-3 rounded-lg border border-[#26262B] font-mono"
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#334155] mb-1">Live Max Minutes</label>
+                        <label className="block font-semibold text-[#D4D4D8] mb-1">Live Max Minutes</label>
                         <input
                           type="number"
                           min={5}
                           max={240}
                           value={socialSettingsForm.liveStreamMaxMinutes}
                           onChange={(e) => setSocialSettingsForm({ ...socialSettingsForm, liveStreamMaxMinutes: Number(e.target.value) })}
-                          className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                          className="w-full h-10 px-3 rounded-lg border border-[#26262B] font-mono"
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-[#334155] mb-1">Max Concurrent Lives</label>
+                        <label className="block font-semibold text-[#D4D4D8] mb-1">Max Concurrent Lives</label>
                         <input
                           type="number"
                           min={1}
                           max={50}
                           value={socialSettingsForm.liveStreamMaxConcurrent}
                           onChange={(e) => setSocialSettingsForm({ ...socialSettingsForm, liveStreamMaxConcurrent: Number(e.target.value) })}
-                          className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                          className="w-full h-10 px-3 rounded-lg border border-[#26262B] font-mono"
                         />
                       </div>
                     </div>
-                    <label className="inline-flex items-center gap-2 font-semibold text-[#334155] cursor-pointer">
+                    <label className="inline-flex items-center gap-2 font-semibold text-[#D4D4D8] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={socialSettingsForm.paymentGuaranteeConfirmed}
                         onChange={(e) => setSocialSettingsForm({ ...socialSettingsForm, paymentGuaranteeConfirmed: e.target.checked })}
-                        className="w-4 h-4 accent-[#059669]"
+                        className="w-4 h-4 accent-[#D4AF37]"
                       />
                       Confirm payment guarantee wording on Notice Board (OFF by default — shows verification disclaimer)
                     </label>
                     <div>
                       <button
                         type="submit"
-                        className="px-5 h-10 rounded-lg bg-[#059669] hover:bg-[#047857] text-white font-semibold"
+                        className="px-5 h-10 rounded-lg bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] font-semibold"
                       >
                         Save Call & Live Settings
                       </button>
@@ -1433,14 +1433,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                   </form>
 
                   {/* User Live Streaming Permissions */}
-                  <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
-                    <h2 className="text-sm font-bold text-[#0F172A]">Live Streaming Permissions</h2>
-                    <div className="divide-y divide-[#F1F5F9] max-h-64 overflow-y-auto">
+                  <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 space-y-3">
+                    <h2 className="text-sm font-bold text-[#F5F5F5]">Live Streaming Permissions</h2>
+                    <div className="divide-y divide-[#26262B] max-h-64 overflow-y-auto">
                       {users.map((u) => (
                         <div key={u.uid} className="py-2.5 flex items-center justify-between gap-3">
                           <div>
-                            <p className="font-semibold text-[#0F172A]">{u.name}</p>
-                            <p className="font-mono text-[11px] text-[#64748B]">{u.mobileLocal}</p>
+                            <p className="font-semibold text-[#F5F5F5]">{u.name}</p>
+                            <p className="font-mono text-[11px] text-[#A1A1AA]">{u.mobileLocal}</p>
                           </div>
                           <button
                             type="button"
@@ -1451,8 +1451,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                             }}
                             className={`px-3 h-8 rounded-lg font-semibold ${
                               u.canGoLive
-                                ? 'bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]'
-                                : 'bg-[#F8FAFC] text-[#475569] border border-[#CBD5E1]'
+                                ? 'bg-[#D4AF37]/12 text-emerald-400 border border-[#D4AF37]/30'
+                                : 'bg-[#111114] text-[#A1A1AA] border border-[#26262B]'
                             }`}
                           >
                             {u.canGoLive ? 'Can Go Live (ON)' : 'Grant Live (OFF)'}
@@ -1463,17 +1463,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                   </div>
 
                   {/* Active & Past Live Streams */}
-                  <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
-                    <h2 className="text-sm font-bold text-[#0F172A]">Live Streams ({socialData.liveStreams.length})</h2>
+                  <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 space-y-3">
+                    <h2 className="text-sm font-bold text-[#F5F5F5]">Live Streams ({socialData.liveStreams.length})</h2>
                     {socialData.liveStreams.length === 0 ? (
-                      <p className="py-4 text-center text-[#64748B]">No live streams recorded yet.</p>
+                      <p className="py-4 text-center text-[#A1A1AA]">No live streams recorded yet.</p>
                     ) : (
-                      <div className="divide-y divide-[#F1F5F9]">
+                      <div className="divide-y divide-[#26262B]">
                         {socialData.liveStreams.map((s) => (
                           <div key={s.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
                             <div>
-                              <p className="font-bold text-[#0F172A]">{s.title}</p>
-                              <p className="text-[11px] text-[#64748B]">
+                              <p className="font-bold text-[#F5F5F5]">{s.title}</p>
+                              <p className="text-[11px] text-[#A1A1AA]">
                                 Host: {s.hostName} · Viewers: {s.viewerCount} (max {s.maxViewers}) · Status: {s.status}
                               </p>
                             </div>
@@ -1485,7 +1485,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                                   flash('Live stream ended.');
                                   await loadOverview();
                                 }}
-                                className="px-3 h-8 rounded-lg bg-rose-600 text-white font-semibold"
+                                className="px-3 h-8 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-400 font-semibold"
                               >
                                 Force End
                               </button>
@@ -1498,23 +1498,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
 
                   {/* Call History & Call Charge Transactions */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
-                      <h2 className="text-sm font-bold text-[#0F172A]">Call History ({socialData.calls.length})</h2>
+                    <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 space-y-3">
+                      <h2 className="text-sm font-bold text-[#F5F5F5]">Call History ({socialData.calls.length})</h2>
                       {socialData.calls.length === 0 ? (
-                        <p className="py-4 text-center text-[#64748B]">No calls recorded yet.</p>
+                        <p className="py-4 text-center text-[#A1A1AA]">No calls recorded yet.</p>
                       ) : (
-                        <div className="divide-y divide-[#F1F5F9] max-h-72 overflow-y-auto">
+                        <div className="divide-y divide-[#26262B] max-h-72 overflow-y-auto">
                           {socialData.calls.map((c) => (
                             <div key={c.id} className="py-2.5 flex items-center justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="font-semibold text-[#0F172A] truncate">
+                                <p className="font-semibold text-[#F5F5F5] truncate">
                                   {c.callerName} → {c.receiverName} ({c.callType})
                                 </p>
-                                <p className="text-[11px] text-[#64748B]">
+                                <p className="text-[11px] text-[#A1A1AA]">
                                   {c.status} · {c.durationSeconds}s · {formatDateTime(c.startedAt, 'en')}
                                 </p>
                               </div>
-                              <span className="font-mono font-bold text-[#1D4ED8] shrink-0">
+                              <span className="font-mono font-bold text-[#D4AF37] shrink-0">
                                 {c.pointsCharged} pts
                               </span>
                             </div>
@@ -1523,19 +1523,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                       )}
                     </div>
 
-                    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
-                      <h2 className="text-sm font-bold text-[#0F172A]">Call Point Transactions ({socialData.callTransactions.length})</h2>
+                    <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 space-y-3">
+                      <h2 className="text-sm font-bold text-[#F5F5F5]">Call Point Transactions ({socialData.callTransactions.length})</h2>
                       {socialData.callTransactions.length === 0 ? (
-                        <p className="py-4 text-center text-[#64748B]">No call deductions yet.</p>
+                        <p className="py-4 text-center text-[#A1A1AA]">No call deductions yet.</p>
                       ) : (
-                        <div className="divide-y divide-[#F1F5F9] max-h-72 overflow-y-auto">
+                        <div className="divide-y divide-[#26262B] max-h-72 overflow-y-auto">
                           {socialData.callTransactions.map((tx) => (
                             <div key={tx.id} className="py-2.5 flex items-center justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="font-semibold text-[#0F172A] truncate">{tx.note}</p>
-                                <p className="text-[11px] text-[#64748B]">{formatDateTime(tx.createdAt, 'en')}</p>
+                                <p className="font-semibold text-[#F5F5F5] truncate">{tx.note}</p>
+                                <p className="text-[11px] text-[#A1A1AA]">{formatDateTime(tx.createdAt, 'en')}</p>
                               </div>
-                              <span className="font-mono font-bold text-rose-600 shrink-0">
+                              <span className="font-mono font-bold text-rose-400 shrink-0">
                                 {tx.pointsDelta} pts
                               </span>
                             </div>
@@ -1552,17 +1552,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                 <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
                   <form
                     onSubmit={handleSaveNotice}
-                    className="xl:col-span-5 bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-3.5 text-xs"
+                    className="xl:col-span-5 bg-[#171719] rounded-2xl border border-[#26262B] p-6 space-y-3.5 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <h2 className="text-sm font-bold text-[#0F172A]">
+                      <h2 className="text-sm font-bold text-[#F5F5F5]">
                         {editingNoticeId ? 'নোটিশ সম্পাদনা করুন (Edit Notice)' : 'নতুন নোটিশ লিখুন (New Notice)'}
                       </h2>
                       {editingNoticeId && (
                         <button
                           type="button"
                           onClick={resetNoticeForm}
-                          className="text-[11px] font-semibold text-[#64748B] hover:text-[#0F172A]"
+                          className="text-[11px] font-semibold text-[#A1A1AA] hover:text-[#F5F5F5]"
                         >
                           Cancel edit
                         </button>
@@ -1570,13 +1570,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                     </div>
 
                     <div>
-                      <label className="block font-semibold text-[#334155] mb-1">
+                      <label className="block font-semibold text-[#D4D4D8] mb-1">
                         প্রাপক (Target Audience)
                       </label>
                       <select
                         value={noticeForm.targetUserId}
                         onChange={(e) => setNoticeForm({ ...noticeForm, targetUserId: e.target.value })}
-                        className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white"
+                        className="w-full h-10 px-3 rounded-lg border border-[#26262B] bg-[#171719]"
                       >
                         <option value="all">সব ব্যবহারকারী (All Users)</option>
                         {users.map((u) => (
@@ -1588,7 +1588,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                     </div>
 
                     <div>
-                      <label className="block font-semibold text-[#334155] mb-1">
+                      <label className="block font-semibold text-[#D4D4D8] mb-1">
                         শিরোনাম (Notice Title)
                       </label>
                       <input
@@ -1597,12 +1597,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                         value={noticeForm.title}
                         onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })}
                         placeholder="📢 EarnKoro — পেমেন্ট ও আস্থা নিয়ে বিশেষ নোটিশ"
-                        className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1]"
+                        className="w-full h-10 px-3 rounded-lg border border-[#26262B]"
                       />
                     </div>
 
                     <div>
-                      <label className="block font-semibold text-[#334155] mb-1">
+                      <label className="block font-semibold text-[#D4D4D8] mb-1">
                         নোটিশের বার্তা (Message)
                       </label>
                       <textarea
@@ -1611,12 +1611,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                         value={noticeForm.body}
                         onChange={(e) => setNoticeForm({ ...noticeForm, body: e.target.value })}
                         placeholder="এখানে বিস্তারিত নোটিশ লিখুন..."
-                        className="w-full p-3 rounded-lg border border-[#CBD5E1] leading-relaxed"
+                        className="w-full p-3 rounded-lg border border-[#26262B] leading-relaxed"
                       />
                     </div>
 
                     <div>
-                      <label className="block font-semibold text-[#334155] mb-1">
+                      <label className="block font-semibold text-[#D4D4D8] mb-1">
                         পেমেন্টের তারিখ (Payment Date)
                       </label>
                       <input
@@ -1624,12 +1624,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                         value={noticeForm.paymentDateText}
                         onChange={(e) => setNoticeForm({ ...noticeForm, paymentDateText: e.target.value })}
                         placeholder="প্রতি মাসের ১০ থেকে ১৫ তারিখ"
-                        className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1]"
+                        className="w-full h-10 px-3 rounded-lg border border-[#26262B]"
                       />
                     </div>
 
                     <div>
-                      <label className="block font-semibold text-[#334155] mb-1">
+                      <label className="block font-semibold text-[#D4D4D8] mb-1">
                         যোগ্যতার শর্ত (Eligibility Conditions)
                       </label>
                       <textarea
@@ -1637,16 +1637,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                         value={noticeForm.eligibilityText}
                         onChange={(e) => setNoticeForm({ ...noticeForm, eligibilityText: e.target.value })}
                         placeholder="মাসে অন্তত ১০ দিন নিয়ম মেনে কাজ করলে..."
-                        className="w-full p-3 rounded-lg border border-[#CBD5E1]"
+                        className="w-full p-3 rounded-lg border border-[#26262B]"
                       />
                     </div>
 
-                    <label className="inline-flex items-center gap-2 font-semibold text-[#334155] cursor-pointer">
+                    <label className="inline-flex items-center gap-2 font-semibold text-[#D4D4D8] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={noticeForm.published}
                         onChange={(e) => setNoticeForm({ ...noticeForm, published: e.target.checked })}
-                        className="w-4 h-4 accent-[#059669]"
+                        className="w-4 h-4 accent-[#D4AF37]"
                       />
                       এখনই প্রকাশ করুন (Publish immediately on Notice Board)
                     </label>
@@ -1654,7 +1654,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                     <div className="flex flex-wrap gap-2 pt-1">
                       <button
                         type="submit"
-                        className="inline-flex items-center gap-2 px-5 h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold"
+                        className="inline-flex items-center gap-2 px-5 h-10 rounded-lg bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] font-semibold"
                       >
                         <CheckCircle2 className="w-4 h-4" />
                         {editingNoticeId ? 'Update Notice' : 'Save & Publish'}
@@ -1663,7 +1663,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                         <button
                           type="button"
                           onClick={resetNoticeForm}
-                          className="px-4 h-10 rounded-lg border border-[#CBD5E1] text-[#334155] font-semibold hover:bg-[#F8FAFC]"
+                          className="px-4 h-10 rounded-lg border border-[#26262B] text-[#D4D4D8] font-semibold hover:bg-[#111114]"
                         >
                           Reset
                         </button>
@@ -1673,32 +1673,32 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
 
                   <div className="xl:col-span-7 space-y-3">
                     <div className="flex items-center justify-between">
-                      <h2 className="text-sm font-bold text-[#0F172A]">
+                      <h2 className="text-sm font-bold text-[#F5F5F5]">
                         Notice Board List ({notices.length})
                       </h2>
-                      <span className="text-[11px] text-[#64748B]">
+                      <span className="text-[11px] text-[#A1A1AA]">
                         Latest published notice appears first on user dashboard
                       </span>
                     </div>
 
                     {notices.length === 0 ? (
-                      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-8 text-center text-xs text-[#64748B]">
+                      <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-8 text-center text-xs text-[#A1A1AA]">
                         No notices yet. Create your first notice using the form.
                       </div>
                     ) : (
                       notices.map((n) => (
                         <div
                           key={n.id}
-                          className={`bg-white rounded-2xl border p-5 space-y-3 text-xs ${
-                            n.published ? 'border-[#BFDBFE]' : 'border-[#E2E8F0] opacity-80'
+                          className={`bg-[#171719] rounded-2xl border p-5 space-y-3 text-xs ${
+                            n.published ? 'border-[#D4AF37]/30' : 'border-[#26262B] opacity-80'
                           }`}
                         >
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div className="space-y-1 min-w-0 flex-1">
-                              <h3 className="text-sm font-bold text-[#0F172A] leading-snug">{n.title}</h3>
-                              <p className="text-[11px] text-[#64748B]">
+                              <h3 className="text-sm font-bold text-[#F5F5F5] leading-snug">{n.title}</h3>
+                              <p className="text-[11px] text-[#A1A1AA]">
                                 Target:{' '}
-                                <span className="font-semibold text-[#334155]">
+                                <span className="font-semibold text-[#D4D4D8]">
                                   {n.targetUserId === 'all'
                                     ? 'সব ব্যবহারকারী (All Users)'
                                     : `${n.targetUserName || 'User'} (${n.targetUserMobile || n.targetUserId})`}
@@ -1709,25 +1709,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                             </div>
                             <span
                               className={`text-[11px] font-bold shrink-0 ${
-                                n.published ? 'text-[#059669]' : 'text-amber-700'
+                                n.published ? 'text-emerald-400' : 'text-amber-400'
                               }`}
                             >
                               {n.published ? 'Published (ON)' : 'Hidden (OFF)'}
                             </span>
                           </div>
 
-                          <p className="text-[#334155] leading-relaxed whitespace-pre-line">{n.body}</p>
+                          <p className="text-[#D4D4D8] leading-relaxed whitespace-pre-line">{n.body}</p>
 
                           {(n.paymentDateText || n.eligibilityText) && (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[11px]">
                               {n.paymentDateText && (
-                                <div className="rounded-lg bg-[#EFF6FF] px-3 py-2 text-[#1E3A8A]">
+                                <div className="rounded-lg bg-[#D4AF37]/12 px-3 py-2 text-[#E8C158]">
                                   <span className="font-bold">Payment Date: </span>
                                   {n.paymentDateText}
                                 </div>
                               )}
                               {n.eligibilityText && (
-                                <div className="rounded-lg bg-[#ECFDF5] px-3 py-2 text-[#065F46]">
+                                <div className="rounded-lg bg-[#D4AF37]/12 px-3 py-2 text-[#E8C158]">
                                   <span className="font-bold">Eligibility: </span>
                                   {n.eligibilityText}
                                 </div>
@@ -1735,11 +1735,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                             </div>
                           )}
 
-                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F1F5F9]">
+                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#26262B]">
                             <button
                               type="button"
                               onClick={() => handleStartEditNotice(n)}
-                              className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg bg-[#EFF6FF] text-[#1D4ED8] font-semibold hover:bg-[#DBEAFE]"
+                              className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg bg-[#D4AF37]/12 text-[#D4AF37] font-semibold hover:bg-[#D4AF37]/20"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                               Edit
@@ -1749,8 +1749,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                               onClick={() => handleToggleNoticePublished(n)}
                               className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-lg font-semibold ${
                                 n.published
-                                  ? 'bg-amber-50 text-amber-800 hover:bg-amber-100'
-                                  : 'bg-[#ECFDF5] text-[#059669] hover:bg-[#D1FAE5]'
+                                  ? 'bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                                  : 'bg-[#D4AF37]/12 text-emerald-400 hover:bg-[#D4AF37]/20'
                               }`}
                             >
                               {n.published ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -1759,7 +1759,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                             <button
                               type="button"
                               onClick={() => handleDeleteNotice(n.id)}
-                              className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg bg-rose-50 text-rose-700 font-semibold hover:bg-rose-100 ml-auto"
+                              className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg bg-rose-500/10 text-rose-400 font-semibold hover:bg-rose-500/20 ml-auto"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                               Delete
@@ -1774,12 +1774,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
 
               {/* NOTIFICATIONS */}
               {section === 'notifications' && (
-                <form onSubmit={handleSendNotification} className="max-w-lg bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-3">
+                <form onSubmit={handleSendNotification} className="max-w-lg bg-[#171719] rounded-2xl border border-[#26262B] p-6 space-y-3">
                   <h2 className="text-sm font-bold">Send Notification</h2>
                   <select
                     value={notifForm.userId}
                     onChange={(e) => setNotifForm({ ...notifForm, userId: e.target.value })}
-                    className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] text-xs bg-white"
+                    className="w-full h-10 px-3 rounded-lg border border-[#26262B] text-xs bg-[#171719]"
                   >
                     <option value="all">All Users</option>
                     {users.map((u) => (
@@ -1792,7 +1792,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                     value={notifForm.title}
                     onChange={(e) => setNotifForm({ ...notifForm, title: e.target.value })}
                     placeholder="Title"
-                    className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] text-xs"
+                    className="w-full h-10 px-3 rounded-lg border border-[#26262B] text-xs"
                   />
                   <textarea
                     rows={4}
@@ -1800,9 +1800,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                     value={notifForm.body}
                     onChange={(e) => setNotifForm({ ...notifForm, body: e.target.value })}
                     placeholder="Message"
-                    className="w-full p-3 rounded-lg border border-[#CBD5E1] text-xs"
+                    className="w-full p-3 rounded-lg border border-[#26262B] text-xs"
                   />
-                  <button type="submit" className="px-5 h-10 rounded-lg bg-[#1D4ED8] text-white text-xs font-semibold">
+                  <button type="submit" className="px-5 h-10 rounded-lg bg-[#D4AF37] text-[#0B0B0D] text-xs font-semibold">
                     Send
                   </button>
                 </form>
@@ -1812,41 +1812,41 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
               {section === 'reports' && (
                 <div className="space-y-6">
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-                    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4">
-                      <p className="text-[#64748B]">Duplicate Devices</p>
+                    <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-4">
+                      <p className="text-[#A1A1AA]">Duplicate Devices</p>
                       <p className="text-2xl font-extrabold font-mono mt-1">{fraudFlags.duplicateDevices.length}</p>
                     </div>
-                    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4">
-                      <p className="text-[#64748B]">Blocked Users</p>
+                    <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-4">
+                      <p className="text-[#A1A1AA]">Blocked Users</p>
                       <p className="text-2xl font-extrabold font-mono mt-1">{fraudFlags.blockedUsers.length}</p>
                     </div>
-                    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4">
-                      <p className="text-[#64748B]">Rejected Submissions</p>
+                    <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-4">
+                      <p className="text-[#A1A1AA]">Rejected Submissions</p>
                       <p className="text-2xl font-extrabold font-mono mt-1">{fraudFlags.rejectedSubmissions}</p>
                     </div>
-                    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4">
-                      <p className="text-[#64748B]">Reversed Postbacks</p>
+                    <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-4">
+                      <p className="text-[#A1A1AA]">Reversed Postbacks</p>
                       <p className="text-2xl font-extrabold font-mono mt-1">{fraudFlags.reversedPostbacks}</p>
                     </div>
                   </div>
 
                   {/* Multiple Accounts Monitoring */}
-                  <div className="bg-white rounded-2xl border border-rose-200 p-5 space-y-4">
+                  <div className="bg-[#171719] rounded-2xl border border-rose-500/30 p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                        <div className="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-400 flex items-center justify-center shrink-0">
                           <Smartphone className="w-4.5 h-4.5" />
                         </div>
                         <div>
-                          <h2 className="text-sm font-bold text-[#0F172A]">
+                          <h2 className="text-sm font-bold text-[#F5F5F5]">
                             Multiple Accounts Monitoring
                           </h2>
-                          <p className="text-[11px] text-[#64748B]">
+                          <p className="text-[11px] text-[#A1A1AA]">
                             Same device ID only · IP address is never used · No automatic suspension
                           </p>
                         </div>
                       </div>
-                      <span className={`text-xs font-bold ${fraudFlags.duplicateDevices.length > 0 ? 'text-rose-600' : 'text-[#059669]'}`}>
+                      <span className={`text-xs font-bold ${fraudFlags.duplicateDevices.length > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
                         {fraudFlags.duplicateDevices.length > 0
                           ? `${fraudFlags.duplicateDevices.length} device(s) flagged`
                           : 'No duplicate devices'}
@@ -1854,7 +1854,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                     </div>
 
                     {fraudFlags.duplicateDevices.length === 0 ? (
-                      <p className="text-xs text-[#64748B] py-6 text-center">
+                      <p className="text-xs text-[#A1A1AA] py-6 text-center">
                         No multiple accounts detected on any device.
                       </p>
                     ) : (
@@ -1878,20 +1878,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                           return (
                             <div
                               key={group.deviceId}
-                              className="rounded-xl border border-rose-200 bg-rose-50/30 p-4 space-y-3 text-xs"
+                              className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 space-y-3 text-xs"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="space-y-0.5">
-                                  <p className="font-bold text-rose-600">
+                                  <p className="font-bold text-rose-400">
                                     Multiple Accounts Detected ({accounts.length} accounts)
                                   </p>
-                                  <p className="font-mono text-[11px] text-[#475569]">
+                                  <p className="font-mono text-[11px] text-[#A1A1AA]">
                                     Device ID: {group.deviceId}
                                   </p>
                                 </div>
                                 <div className="flex items-center gap-2">
                                   {group.lastSeenAt && (
-                                    <span className="text-[11px] text-[#64748B]">
+                                    <span className="text-[11px] text-[#A1A1AA]">
                                       Last login: {formatDateTime(group.lastSeenAt, 'en')}
                                     </span>
                                   )}
@@ -1906,14 +1906,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                                         flash(err instanceof Error ? err.message : 'Failed to dismiss alert.');
                                       }
                                     }}
-                                    className="px-2.5 h-7 rounded-lg border border-[#CBD5E1] bg-white text-[11px] font-semibold text-[#334155] hover:bg-[#F8FAFC]"
+                                    className="px-2.5 h-7 rounded-lg border border-[#26262B] bg-[#171719] text-[11px] font-semibold text-[#D4D4D8] hover:bg-[#111114]"
                                   >
                                     Dismiss Alert
                                   </button>
                                 </div>
                               </div>
 
-                              <div className="divide-y divide-rose-100 bg-white rounded-lg border border-rose-100 overflow-hidden">
+                              <div className="divide-y divide-rose-500/20 bg-[#171719] rounded-lg border border-rose-500/25 overflow-hidden">
                                 {accounts.map((acc) => (
                                   <div
                                     key={acc.uid}
@@ -1921,18 +1921,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                                   >
                                     <div className="space-y-1 min-w-0">
                                       <div className="flex flex-wrap items-center gap-2">
-                                        <span className="font-bold text-[#0F172A]">{acc.name}</span>
-                                        <span className="font-mono text-[11px] text-[#64748B]">{acc.mobileLocal}</span>
-                                        <span className="text-[11px] font-bold text-rose-600">
+                                        <span className="font-bold text-[#F5F5F5]">{acc.name}</span>
+                                        <span className="font-mono text-[11px] text-[#A1A1AA]">{acc.mobileLocal}</span>
+                                        <span className="text-[11px] font-bold text-rose-400">
                                           Multiple Accounts Detected
                                         </span>
                                         {acc.blocked && (
-                                          <span className="text-[11px] font-bold text-rose-700">
+                                          <span className="text-[11px] font-bold text-rose-400">
                                             (Suspended)
                                           </span>
                                         )}
                                       </div>
-                                      <div className="text-[11px] text-[#475569] space-y-0.5">
+                                      <div className="text-[11px] text-[#A1A1AA] space-y-0.5">
                                         <p>
                                           Last login:{' '}
                                           <span className="font-mono font-medium">
@@ -1940,7 +1940,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                                           </span>
                                         </p>
                                         {acc.loginTimes && acc.loginTimes.length > 1 && (
-                                          <p className="text-[#64748B]">
+                                          <p className="text-[#A1A1AA]">
                                             Recent logins:{' '}
                                             {acc.loginTimes
                                               .slice(0, 3)
@@ -1955,7 +1955,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                                       <button
                                         type="button"
                                         onClick={() => handleOpenSendNotice(acc)}
-                                        className="inline-flex items-center gap-1 px-3 h-8 rounded-lg bg-[#EFF6FF] text-[#1D4ED8] font-semibold hover:bg-[#DBEAFE]"
+                                        className="inline-flex items-center gap-1 px-3 h-8 rounded-lg bg-[#D4AF37]/12 text-[#D4AF37] font-semibold hover:bg-[#D4AF37]/20"
                                       >
                                         <Megaphone className="w-3.5 h-3.5" />
                                         Send Notice
@@ -1964,7 +1964,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                                         <button
                                           type="button"
                                           onClick={() => handleReactivateUser(acc)}
-                                          className="inline-flex items-center gap-1 px-3 h-8 rounded-lg bg-[#ECFDF5] text-[#059669] font-semibold hover:bg-[#D1FAE5]"
+                                          className="inline-flex items-center gap-1 px-3 h-8 rounded-lg bg-[#D4AF37]/12 text-emerald-400 font-semibold hover:bg-[#D4AF37]/20"
                                         >
                                           <CheckCircle2 className="w-3.5 h-3.5" />
                                           Reactivate
@@ -1973,7 +1973,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                                         <button
                                           type="button"
                                           onClick={() => setSuspendTargetUser(acc)}
-                                          className="inline-flex items-center gap-1 px-3 h-8 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700"
+                                          className="inline-flex items-center gap-1 px-3 h-8 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-400 font-semibold hover:bg-rose-500/25"
                                         >
                                           <Ban className="w-3.5 h-3.5" />
                                           Suspend
@@ -1990,34 +1990,34 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                     )}
                   </div>
 
-                  <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
+                  <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 space-y-3">
                     <h2 className="text-sm font-bold">Audit Logs ({auditLogs.length})</h2>
-                    <div className="divide-y divide-[#F1F5F9] max-h-80 overflow-y-auto text-xs">
+                    <div className="divide-y divide-[#26262B] max-h-80 overflow-y-auto text-xs">
                       {auditLogs.length === 0 ? (
-                        <p className="py-6 text-center text-[#64748B]">No audit logs yet.</p>
+                        <p className="py-6 text-center text-[#A1A1AA]">No audit logs yet.</p>
                       ) : (
                         auditLogs.map((l) => (
                           <div key={l.id} className="py-2 flex items-center justify-between gap-2">
-                            <span className="font-mono text-[#1D4ED8] font-semibold">{l.action}</span>
-                            <span className="text-[#334155] truncate flex-1">{l.details || l.target}</span>
-                            <span className="text-[#64748B] shrink-0">{formatDateTime(l.createdAt, 'en')}</span>
+                            <span className="font-mono text-[#D4AF37] font-semibold">{l.action}</span>
+                            <span className="text-[#D4D4D8] truncate flex-1">{l.details || l.target}</span>
+                            <span className="text-[#A1A1AA] shrink-0">{formatDateTime(l.createdAt, 'en')}</span>
                           </div>
                         ))
                       )}
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
+                  <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 space-y-3">
                     <h2 className="text-sm font-bold">Recent Transactions ({transactions.length})</h2>
-                    <div className="divide-y divide-[#F1F5F9] max-h-80 overflow-y-auto text-xs">
+                    <div className="divide-y divide-[#26262B] max-h-80 overflow-y-auto text-xs">
                       {transactions.length === 0 ? (
-                        <p className="py-6 text-center text-[#64748B]">No transactions yet.</p>
+                        <p className="py-6 text-center text-[#A1A1AA]">No transactions yet.</p>
                       ) : (
                         transactions.slice(0, 40).map((t) => (
                           <div key={t.id} className="py-2 flex items-center justify-between gap-2">
-                            <span className="font-mono text-[#334155]">{t.id}</span>
-                            <span className="truncate flex-1 text-[#475569]">{t.note}</span>
-                            <span className="font-mono font-bold text-[#059669]">
+                            <span className="font-mono text-[#D4D4D8]">{t.id}</span>
+                            <span className="truncate flex-1 text-[#A1A1AA]">{t.note}</span>
+                            <span className="font-mono font-bold text-emerald-400">
                               {t.bdtDelta !== 0 ? formatBdt(t.bdtDelta) : `${t.pointsDelta} pts`}
                             </span>
                           </div>
@@ -2035,40 +2035,40 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
 
               {/* SETTINGS */}
               {section === 'settings' && (
-                <form onSubmit={handleSaveSettings} className="max-w-2xl bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4 text-xs">
+                <form onSubmit={handleSaveSettings} className="max-w-2xl bg-[#171719] rounded-2xl border border-[#26262B] p-6 space-y-4 text-xs">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block font-semibold text-[#334155] mb-1">Points per 10 BDT</label>
+                      <label className="block font-semibold text-[#D4D4D8] mb-1">Points per 10 BDT</label>
                       <input
                         type="number"
                         min={10}
                         value={settingsForm.conversionPointsPer10Bdt}
                         onChange={(e) => setSettingsForm({ ...settingsForm, conversionPointsPer10Bdt: Number(e.target.value) })}
-                        className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                        className="w-full h-10 px-3 rounded-lg border border-[#26262B] font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-[#334155] mb-1">Min Withdrawal (BDT)</label>
+                      <label className="block font-semibold text-[#D4D4D8] mb-1">Min Withdrawal (BDT)</label>
                       <input
                         type="number"
                         min={10}
                         value={settingsForm.minWithdrawBdt}
                         onChange={(e) => setSettingsForm({ ...settingsForm, minWithdrawBdt: Number(e.target.value) })}
-                        className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                        className="w-full h-10 px-3 rounded-lg border border-[#26262B] font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-[#334155] mb-1">Withdrawal Fee Fixed (BDT)</label>
+                      <label className="block font-semibold text-[#D4D4D8] mb-1">Withdrawal Fee Fixed (BDT)</label>
                       <input
                         type="number"
                         min={0}
                         value={settingsForm.withdrawFeeBdt}
                         onChange={(e) => setSettingsForm({ ...settingsForm, withdrawFeeBdt: Number(e.target.value) })}
-                        className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                        className="w-full h-10 px-3 rounded-lg border border-[#26262B] font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-[#334155] mb-1">Withdrawal Fee (%)</label>
+                      <label className="block font-semibold text-[#D4D4D8] mb-1">Withdrawal Fee (%)</label>
                       <input
                         type="number"
                         min={0}
@@ -2076,65 +2076,65 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                         step="0.5"
                         value={settingsForm.withdrawFeePct}
                         onChange={(e) => setSettingsForm({ ...settingsForm, withdrawFeePct: Number(e.target.value) })}
-                        className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                        className="w-full h-10 px-3 rounded-lg border border-[#26262B] font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-[#334155] mb-1">Window Start Day (BST)</label>
+                      <label className="block font-semibold text-[#D4D4D8] mb-1">Window Start Day (BST)</label>
                       <input
                         type="number"
                         min={1}
                         max={28}
                         value={settingsForm.withdrawWindowStartDay}
                         onChange={(e) => setSettingsForm({ ...settingsForm, withdrawWindowStartDay: Number(e.target.value) })}
-                        className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                        className="w-full h-10 px-3 rounded-lg border border-[#26262B] font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-[#334155] mb-1">Window End Day (BST)</label>
+                      <label className="block font-semibold text-[#D4D4D8] mb-1">Window End Day (BST)</label>
                       <input
                         type="number"
                         min={settingsForm.withdrawWindowStartDay}
                         max={31}
                         value={settingsForm.withdrawWindowEndDay}
                         onChange={(e) => setSettingsForm({ ...settingsForm, withdrawWindowEndDay: Number(e.target.value) })}
-                        className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                        className="w-full h-10 px-3 rounded-lg border border-[#26262B] font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-[#334155] mb-1">User Revenue Share (%)</label>
+                      <label className="block font-semibold text-[#D4D4D8] mb-1">User Revenue Share (%)</label>
                       <input
                         type="number"
                         min={0}
                         max={100}
                         value={settingsForm.userSharePct}
                         onChange={(e) => setSettingsForm({ ...settingsForm, userSharePct: Number(e.target.value) })}
-                        className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                        className="w-full h-10 px-3 rounded-lg border border-[#26262B] font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-[#334155] mb-1">Agent Revenue Share (%)</label>
+                      <label className="block font-semibold text-[#D4D4D8] mb-1">Agent Revenue Share (%)</label>
                       <input
                         type="number"
                         min={0}
                         max={100}
                         value={settingsForm.agentSharePct}
                         onChange={(e) => setSettingsForm({ ...settingsForm, agentSharePct: Number(e.target.value) })}
-                        className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                        className="w-full h-10 px-3 rounded-lg border border-[#26262B] font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-[#334155] mb-1">Platform Expenses (BDT)</label>
+                      <label className="block font-semibold text-[#D4D4D8] mb-1">Platform Expenses (BDT)</label>
                       <input
                         type="number"
                         min={0}
                         value={settingsForm.platformExpensesBdt}
                         onChange={(e) => setSettingsForm({ ...settingsForm, platformExpensesBdt: Number(e.target.value) })}
-                        className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                        className="w-full h-10 px-3 rounded-lg border border-[#26262B] font-mono"
                       />
                     </div>
                     <div className="flex items-end pb-2">
-                      <label className="inline-flex items-center gap-2 font-semibold text-[#334155]">
+                      <label className="inline-flex items-center gap-2 font-semibold text-[#D4D4D8]">
                         <input
                           type="checkbox"
                           checked={settingsForm.withdrawEnabled}
@@ -2145,26 +2145,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                     </div>
                   </div>
                   <div>
-                    <label className="block font-semibold text-[#334155] mb-1">App Notice (English)</label>
+                    <label className="block font-semibold text-[#D4D4D8] mb-1">App Notice (English)</label>
                     <input
                       type="text"
                       value={settingsForm.appNotice}
                       onChange={(e) => setSettingsForm({ ...settingsForm, appNotice: e.target.value })}
-                      className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1]"
+                      className="w-full h-10 px-3 rounded-lg border border-[#26262B]"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-[#334155] mb-1">App Notice (Bangla)</label>
+                    <label className="block font-semibold text-[#D4D4D8] mb-1">App Notice (Bangla)</label>
                     <input
                       type="text"
                       value={settingsForm.appNoticeBn}
                       onChange={(e) => setSettingsForm({ ...settingsForm, appNoticeBn: e.target.value })}
-                      className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1]"
+                      className="w-full h-10 px-3 rounded-lg border border-[#26262B]"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 px-5 h-10 rounded-lg bg-[#059669] text-white font-semibold hover:bg-[#047857]"
+                    className="inline-flex items-center gap-2 px-5 h-10 rounded-lg bg-[#D4AF37] text-[#0B0B0D] font-semibold hover:bg-[#E8C158]"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     Save Settings
@@ -2179,18 +2179,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
       {/* Direct User Notice Modal */}
       {noticeTargetUser && (
         <div
-          className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setNoticeTargetUser(null)}
         >
           <form
             onSubmit={handleSubmitDirectNotice}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4 shadow-2xl text-xs"
+            className="w-full max-w-md bg-[#171719] rounded-2xl border border-[#26262B] p-6 space-y-4 shadow-2xl text-xs"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold text-[#0F172A]">Send Notice</h3>
-                <p className="text-[11px] text-[#64748B] mt-0.5">
+                <h3 className="text-base font-bold text-[#F5F5F5]">Send Notice</h3>
+                <p className="text-[11px] text-[#A1A1AA] mt-0.5">
                   To: {noticeTargetUser.name} ({noticeTargetUser.mobileLocal})
                 </p>
               </div>
@@ -2198,42 +2198,42 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
                 type="button"
                 onClick={() => setNoticeTargetUser(null)}
                 aria-label="Close"
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#64748B] hover:bg-[#F1F5F9]"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#A1A1AA] hover:bg-[#0B0B0D]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div>
-              <label className="block font-semibold text-[#334155] mb-1">Notice Title</label>
+              <label className="block font-semibold text-[#D4D4D8] mb-1">Notice Title</label>
               <input
                 type="text"
                 required
                 value={directNoticeTitle}
                 onChange={(e) => setDirectNoticeTitle(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1]"
+                className="w-full h-10 px-3 rounded-lg border border-[#26262B]"
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#334155] mb-1">Message</label>
+              <label className="block font-semibold text-[#D4D4D8] mb-1">Message</label>
               <textarea
                 rows={4}
                 required
                 value={directNoticeBody}
                 onChange={(e) => setDirectNoticeBody(e.target.value)}
-                className="w-full p-3 rounded-lg border border-[#CBD5E1] leading-relaxed"
+                className="w-full p-3 rounded-lg border border-[#26262B] leading-relaxed"
               />
             </div>
             <div className="flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setNoticeTargetUser(null)}
-                className="px-4 h-9 rounded-lg border border-[#CBD5E1] font-semibold text-[#334155] hover:bg-[#F8FAFC]"
+                className="px-4 h-9 rounded-lg border border-[#26262B] font-semibold text-[#D4D4D8] hover:bg-[#111114]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 h-9 rounded-lg bg-[#1D4ED8] text-white font-semibold hover:bg-[#1E40AF]"
+                className="px-4 h-9 rounded-lg bg-[#D4AF37] text-[#0B0B0D] font-semibold hover:bg-[#E8C158]"
               >
                 Send to User
               </button>
@@ -2245,42 +2245,42 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
       {/* Suspend Account Confirmation Modal */}
       {suspendTargetUser && (
         <div
-          className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setSuspendTargetUser(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm bg-white rounded-2xl border border-rose-200 p-6 space-y-4 shadow-2xl text-xs"
+            className="w-full max-w-sm bg-[#171719] rounded-2xl border border-rose-500/30 p-6 space-y-4 shadow-2xl text-xs"
           >
             <div className="space-y-1">
-              <h3 className="text-base font-bold text-[#0F172A]">Confirm Account Suspension</h3>
-              <p className="text-[#475569] leading-relaxed">
+              <h3 className="text-base font-bold text-[#F5F5F5]">Confirm Account Suspension</h3>
+              <p className="text-[#A1A1AA] leading-relaxed">
                 Are you sure you want to suspend{' '}
-                <span className="font-bold text-[#0F172A]">{suspendTargetUser.name}</span>{' '}
+                <span className="font-bold text-[#F5F5F5]">{suspendTargetUser.name}</span>{' '}
                 (<span className="font-mono">{suspendTargetUser.mobileLocal}</span>)?
               </p>
             </div>
             <div>
-              <label className="block font-semibold text-[#334155] mb-1">Reason (optional)</label>
+              <label className="block font-semibold text-[#D4D4D8] mb-1">Reason (optional)</label>
               <input
                 type="text"
                 value={suspendReason}
                 onChange={(e) => setSuspendReason(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1]"
+                className="w-full h-10 px-3 rounded-lg border border-[#26262B]"
               />
             </div>
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setSuspendTargetUser(null)}
-                className="px-4 h-9 rounded-lg border border-[#CBD5E1] font-semibold text-[#334155] hover:bg-[#F8FAFC]"
+                className="px-4 h-9 rounded-lg border border-[#26262B] font-semibold text-[#D4D4D8] hover:bg-[#111114]"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmSuspend}
-                className="px-4 h-9 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700"
+                className="px-4 h-9 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-400 font-semibold hover:bg-rose-500/25"
               >
                 Yes, Suspend
               </button>
@@ -2290,7 +2290,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout, onDataChanged 
       )}
 
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[#0F172A] text-white text-xs font-semibold shadow-xl">
+        <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[#171719] border border-[#26262B] text-[#F5F5F5] text-xs font-semibold shadow-xl">
           {toast}
         </div>
       )}

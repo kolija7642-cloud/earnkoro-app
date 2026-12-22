@@ -98,15 +98,15 @@ export const TermsPage: React.FC<TermsPageProps> = ({ onBack, onNavigatePath }) 
             type="button"
             onClick={onBack}
             aria-label="Go back"
-            className="w-10 h-10 rounded-xl border border-[#E2E8F0] bg-white flex items-center justify-center text-[#334155] hover:border-[#1D4ED8] hover:text-[#1D4ED8] transition-colors shrink-0"
+            className="w-10 h-10 rounded-xl border border-[#26262B] bg-[#171719] flex items-center justify-center text-[#F5F5F5] hover:border-[#D4AF37] hover:text-[#D4AF37] transition-colors shrink-0"
           >
             <ArrowLeft className="w-4.5 h-4.5" />
           </button>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#0F172A] tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#F5F5F5] tracking-tight">
               Terms of Service
             </h1>
-            <p className="text-xs text-[#64748B] mt-0.5">
+            <p className="text-xs text-[#A1A1AA] mt-0.5">
               EarnKoro · Last updated December 2026
             </p>
           </div>
@@ -118,19 +118,19 @@ export const TermsPage: React.FC<TermsPageProps> = ({ onBack, onNavigatePath }) 
             e.preventDefault();
             onNavigatePath('/privacy');
           }}
-          className="text-xs font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
+          className="text-xs font-semibold text-[#D4AF37] hover:underline whitespace-nowrap"
         >
           Read Privacy Policy →
         </a>
       </div>
 
       {/* Summary highlight card */}
-      <section className="rounded-3xl bg-gradient-to-br from-[#0F2C59] via-[#1D4ED8] to-[#065F46] text-white p-6 sm:p-8 space-y-3">
-        <h2 className="text-lg font-bold">EarnKoro Rewards Overview</h2>
-        <p className="text-sm text-blue-100 leading-relaxed max-w-2xl">
+      <section className="rounded-2xl bg-[#171719] border border-[#D4AF37]/30 text-[#F5F5F5] p-6 sm:p-8 space-y-3">
+        <h2 className="text-lg font-bold text-[#F5F5F5]">EarnKoro Rewards Overview</h2>
+        <p className="text-sm text-[#D4D4D8] leading-relaxed max-w-2xl">
           EarnKoro is a rewards website where users in Bangladesh earn Coins by completing surveys from our partner TheoremReach.
         </p>
-        <div className="pt-2 flex flex-wrap gap-x-6 gap-y-2 text-xs font-mono tabular-nums text-emerald-200">
+        <div className="pt-2 flex flex-wrap gap-x-4 gap-y-2 text-xs font-mono tabular-nums text-[#D4AF37]">
           <span>100 Coins = 1 Taka</span>
           <span>·</span>
           <span>bKash / Nagad / Rocket</span>
@@ -140,19 +140,19 @@ export const TermsPage: React.FC<TermsPageProps> = ({ onBack, onNavigatePath }) 
       </section>
 
       {/* Main content card */}
-      <article className="bg-white rounded-3xl border border-[#E2E8F0] divide-y divide-[#F1F5F9]">
+      <article className="bg-[#171719] rounded-2xl border border-[#26262B] divide-y divide-[#26262B]">
         {SECTIONS.map((sec) => (
           <section key={sec.number} className="p-6 sm:p-7 space-y-2.5">
-            <h2 className="text-base font-bold text-[#0F172A]">
+            <h2 className="text-base font-bold text-[#F5F5F5]">
               {sec.number} {sec.title}
             </h2>
             {sec.body.map((paragraph, i) => (
-              <p key={i} className="text-sm text-[#475569] leading-relaxed">
+              <p key={i} className="text-sm text-[#D4D4D8] leading-relaxed">
                 {paragraph}
               </p>
             ))}
             {sec.bullets && (
-              <ul className="list-disc pl-5 space-y-1.5 text-sm text-[#475569] leading-relaxed pt-1">
+              <ul className="list-disc pl-5 space-y-1.5 text-sm text-[#D4D4D8] leading-relaxed pt-1">
                 {sec.bullets.map((item, i) => (
                   <li key={i}>{item}</li>
                 ))}
@@ -161,16 +161,16 @@ export const TermsPage: React.FC<TermsPageProps> = ({ onBack, onNavigatePath }) 
           </section>
         ))}
 
-        <section className="p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#F8FAFC] rounded-b-3xl">
+        <section className="p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#111114] rounded-b-2xl">
           <div>
-            <p className="text-sm font-bold text-[#0F172A]">Need help with these Terms?</p>
-            <p className="text-xs text-[#64748B] mt-0.5">
+            <p className="text-sm font-bold text-[#F5F5F5]">Need help with these Terms?</p>
+            <p className="text-xs text-[#A1A1AA] mt-0.5">
               Reach out anytime and our team will respond promptly.
             </p>
           </div>
           <a
             href="mailto:kolija7642@gmail.com"
-            className="inline-flex items-center justify-center gap-2 px-5 h-11 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 h-11 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0"
           >
             <Mail className="w-4 h-4" />
             kolija7642@gmail.com

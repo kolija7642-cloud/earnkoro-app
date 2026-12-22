@@ -183,14 +183,14 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-[#E2E8F0] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#171719] rounded-2xl border border-[#26262B] p-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-[#D4AF37]/12 text-[#D4AF37] flex items-center justify-center">
             <Award className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-[#0F172A]">Affiliate Partner Program</h2>
-            <p className="text-xs text-[#64748B]">
+            <h2 className="text-base font-bold text-[#F5F5F5]">Affiliate Partner Program</h2>
+            <p className="text-xs text-[#A1A1AA]">
               {partners.length} / {maxPartners} Partner Accounts Created · Automatic 10% Commission
             </p>
           </div>
@@ -199,7 +199,7 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
           href="/affiliate"
           target="_blank"
           rel="noopener noreferrer"
-          className="h-9 px-3.5 rounded-lg bg-[#1D4ED8] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#1E40AF]"
+          className="h-9 px-3.5 rounded-lg bg-[#D4AF37] text-[#0B0B0D] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#E8C158]"
         >
           <span>Open /affiliate</span>
           <ExternalLink className="w-3.5 h-3.5" />
@@ -221,8 +221,8 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
             onClick={() => setSubTab(t.id)}
             className={`px-3.5 h-9 rounded-xl text-xs font-semibold border transition-colors ${
               subTab === t.id
-                ? 'bg-[#0F172A] border-[#0F172A] text-white'
-                : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#0F172A]'
+                ? 'bg-[#D4AF37] border-[#D4AF37] text-[#0B0B0D]'
+                : 'bg-[#171719] border-[#26262B] text-[#D4D4D8] hover:border-[#D4AF37]'
             }`}
           >
             {t.label}
@@ -231,7 +231,7 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
       </div>
 
       {loading ? (
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-8 text-center text-xs text-[#64748B]">
+        <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-8 text-center text-xs text-[#A1A1AA]">
           Loading affiliate data...
         </div>
       ) : null}
@@ -239,14 +239,14 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
       {!loading && subTab === 'partners' && (
         <div className="space-y-5">
           {/* Create Affiliate Partner Form */}
-          <form onSubmit={handleCreate} className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-4 text-xs">
+          <form onSubmit={handleCreate} className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 space-y-4 text-xs">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Plus className="w-4 h-4 text-[#1D4ED8]" />
-                <h3 className="text-sm font-bold text-[#0F172A]">Create Affiliate Partner Account</h3>
+                <Plus className="w-4 h-4 text-[#D4AF37]" />
+                <h3 className="text-sm font-bold text-[#F5F5F5]">Create Affiliate Partner Account</h3>
               </div>
               {partners.length >= maxPartners && (
-                <span className="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 font-bold">
+                <span className="px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-400 font-bold">
                   Limit reached ({maxPartners}/{maxPartners})
                 </span>
               )}
@@ -259,7 +259,7 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
                 placeholder="Full Name"
                 value={createForm.name}
                 onChange={(e) => setCreateForm((f) => ({ ...f, name: e.target.value }))}
-                className="h-10 px-3 rounded-lg border border-[#CBD5E1]"
+                className="h-10 px-3 rounded-lg border border-[#26262B]"
               />
               <input
                 type="tel"
@@ -267,7 +267,7 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
                 placeholder="Mobile (01XXXXXXXXX)"
                 value={createForm.mobile}
                 onChange={(e) => setCreateForm((f) => ({ ...f, mobile: e.target.value }))}
-                className="h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                className="h-10 px-3 rounded-lg border border-[#26262B] font-mono"
               />
               <input
                 type="text"
@@ -275,7 +275,7 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
                 placeholder="Code (e.g. RAHIM10)"
                 value={createForm.code}
                 onChange={(e) => setCreateForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))}
-                className="h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono uppercase"
+                className="h-10 px-3 rounded-lg border border-[#26262B] font-mono uppercase"
               />
               <input
                 type="password"
@@ -284,7 +284,7 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
                 placeholder="Password (min 6)"
                 value={createForm.password}
                 onChange={(e) => setCreateForm((f) => ({ ...f, password: e.target.value }))}
-                className="h-10 px-3 rounded-lg border border-[#CBD5E1]"
+                className="h-10 px-3 rounded-lg border border-[#26262B]"
               />
               <input
                 type="number"
@@ -294,14 +294,14 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
                 value={createForm.commissionPct}
                 onChange={(e) => setCreateForm((f) => ({ ...f, commissionPct: Number(e.target.value) }))}
                 title="Commission %"
-                className="h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+                className="h-10 px-3 rounded-lg border border-[#26262B] font-mono"
               />
             </div>
 
             <button
               type="submit"
               disabled={creating || partners.length >= maxPartners}
-              className="h-10 px-5 rounded-lg bg-[#059669] hover:bg-[#047857] text-white font-semibold disabled:opacity-50"
+              className="h-10 px-5 rounded-lg bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] font-semibold disabled:opacity-50"
             >
               {creating ? 'Creating...' : 'Create Partner Account'}
             </button>
@@ -310,57 +310,57 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
           {/* Existing Partners List */}
           <div className="space-y-3">
             {partners.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-dashed border-[#CBD5E1] p-8 text-center text-xs text-[#64748B]">
+              <div className="bg-[#171719] rounded-2xl border border-dashed border-[#26262B] p-8 text-center text-xs text-[#A1A1AA]">
                 No affiliate partners created yet. Create up to 10 special partner accounts above.
               </div>
             ) : (
               partners.map((p) => (
-                <div key={p.id} className="bg-white rounded-2xl border border-[#E2E8F0] p-4 space-y-3 text-xs">
+                <div key={p.id} className="bg-[#171719] rounded-2xl border border-[#26262B] p-4 space-y-3 text-xs">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-bold text-[#0F172A]">{p.name}</span>
-                        <span className="px-2 py-0.5 rounded-md bg-[#EFF6FF] text-[#1D4ED8] font-mono font-bold">
+                        <span className="text-sm font-bold text-[#F5F5F5]">{p.name}</span>
+                        <span className="px-2 py-0.5 rounded-md bg-[#D4AF37]/12 text-[#D4AF37] font-mono font-bold">
                           {p.code}
                         </span>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${p.active ? 'bg-[#ECFDF5] text-[#059669]' : 'bg-rose-50 text-rose-700'}`}>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${p.active ? 'bg-[#D4AF37]/12 text-emerald-400' : 'bg-rose-500/10 text-rose-400'}`}>
                           {p.active ? 'ACTIVE' : 'SUSPENDED'}
                         </span>
-                        <span className="text-[#64748B] font-mono">{p.commissionPct}% comm</span>
+                        <span className="text-[#A1A1AA] font-mono">{p.commissionPct}% comm</span>
                       </div>
-                      <p className="text-[#64748B] font-mono mt-0.5">{p.mobileLocal}</p>
+                      <p className="text-[#A1A1AA] font-mono mt-0.5">{p.mobileLocal}</p>
                     </div>
                     <div className="flex flex-wrap gap-3 text-right font-mono">
                       <div>
-                        <p className="text-[10px] text-[#64748B] font-sans">Members</p>
-                        <p className="font-bold text-[#0F172A]">
-                          {p.totalMembers ?? 0} <span className="text-[#059669]">({p.activeMembers ?? 0} act)</span>
+                        <p className="text-[10px] text-[#A1A1AA] font-sans">Members</p>
+                        <p className="font-bold text-[#F5F5F5]">
+                          {p.totalMembers ?? 0} <span className="text-emerald-400">({p.activeMembers ?? 0} act)</span>
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-[#64748B] font-sans">Total Comm</p>
-                        <p className="font-bold text-[#059669]">{formatBdt(p.totalCommissionBdt)}</p>
+                        <p className="text-[10px] text-[#A1A1AA] font-sans">Total Comm</p>
+                        <p className="font-bold text-emerald-400">{formatBdt(p.totalCommissionBdt)}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-[#64748B] font-sans">Available</p>
-                        <p className="font-bold text-[#0F172A]">{formatBdt(p.availableBalanceBdt)}</p>
+                        <p className="text-[10px] text-[#A1A1AA] font-sans">Available</p>
+                        <p className="font-bold text-[#F5F5F5]">{formatBdt(p.availableBalanceBdt)}</p>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F1F5F9]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#26262B]">
                     <div className="flex items-center gap-2">
                       <input
                         type="password"
                         placeholder="Reset password..."
                         value={resetPwdMap[p.id] || ''}
                         onChange={(e) => setResetPwdMap((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                        className="h-8 px-2.5 rounded-lg border border-[#CBD5E1] text-[11px] w-36"
+                        className="h-8 px-2.5 rounded-lg border border-[#26262B] text-[11px] w-36"
                       />
                       <button
                         type="button"
                         onClick={() => handleResetPassword(p)}
-                        className="h-8 px-2.5 rounded-lg border border-[#CBD5E1] hover:border-[#1D4ED8] text-[#334155] font-semibold inline-flex items-center gap-1"
+                        className="h-8 px-2.5 rounded-lg border border-[#26262B] hover:border-[#D4AF37] text-[#D4D4D8] font-semibold inline-flex items-center gap-1"
                       >
                         <KeyRound className="w-3.5 h-3.5" />
                         <span>Set</span>
@@ -373,8 +373,8 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
                         onClick={() => handleToggleActive(p)}
                         className={`h-8 px-3 rounded-lg font-semibold inline-flex items-center gap-1 ${
                           p.active
-                            ? 'bg-amber-50 text-amber-800 hover:bg-amber-100'
-                            : 'bg-[#ECFDF5] text-[#059669] hover:bg-emerald-100'
+                            ? 'bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                            : 'bg-[#D4AF37]/12 text-emerald-400 hover:bg-[#D4AF37]/20'
                         }`}
                       >
                         {p.active ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
@@ -383,7 +383,7 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
                       <button
                         type="button"
                         onClick={() => handleDelete(p)}
-                        className="h-8 px-2.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold inline-flex items-center gap-1"
+                        className="h-8 px-2.5 rounded-lg bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 font-semibold inline-flex items-center gap-1"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Delete</span>
@@ -398,51 +398,51 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
       )}
 
       {!loading && subTab === 'withdrawals' && (
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3 text-xs">
+        <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 space-y-3 text-xs">
           <div className="flex items-center gap-2">
-            <Wallet className="w-4 h-4 text-[#059669]" />
-            <h3 className="text-sm font-bold text-[#0F172A]">Affiliate Withdrawal Requests</h3>
+            <Wallet className="w-4 h-4 text-emerald-400" />
+            <h3 className="text-sm font-bold text-[#F5F5F5]">Affiliate Withdrawal Requests</h3>
           </div>
           {withdrawals.length === 0 ? (
-            <p className="text-[#64748B] py-6 text-center">No affiliate withdrawal requests yet.</p>
+            <p className="text-[#A1A1AA] py-6 text-center">No affiliate withdrawal requests yet.</p>
           ) : (
             withdrawals.map((w) => (
-              <div key={w.id} className="rounded-xl border border-[#E2E8F0] p-3.5 space-y-2">
+              <div key={w.id} className="rounded-xl border border-[#26262B] p-3.5 space-y-2">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="font-bold text-[#0F172A]">
-                      {w.affiliateName} <span className="font-mono text-[#1D4ED8]">({w.affiliateCode})</span>
+                    <p className="font-bold text-[#F5F5F5]">
+                      {w.affiliateName} <span className="font-mono text-[#D4AF37]">({w.affiliateCode})</span>
                     </p>
-                    <p className="text-[#475569] font-mono">
+                    <p className="text-[#A1A1AA] font-mono">
                       {w.method}: {w.accountNumber} · {formatBdt(w.amountBdt)}
                     </p>
-                    <p className="text-[11px] text-[#64748B]">{formatDateTime(w.createdAt, 'en')}</p>
+                    <p className="text-[11px] text-[#A1A1AA]">{formatDateTime(w.createdAt, 'en')}</p>
                   </div>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                       w.status === 'paid'
-                        ? 'bg-[#ECFDF5] text-[#059669]'
+                        ? 'bg-[#D4AF37]/12 text-emerald-400'
                         : w.status === 'rejected'
-                          ? 'bg-rose-50 text-rose-700'
-                          : 'bg-amber-50 text-amber-800'
+                          ? 'bg-rose-500/10 text-rose-400'
+                          : 'bg-amber-500/10 text-amber-300'
                     }`}
                   >
                     {w.status}
                   </span>
                 </div>
                 {w.status === 'pending' || w.status === 'under_review' ? (
-                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F1F5F9]">
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#26262B]">
                     <input
                       type="text"
                       placeholder="Payment TrxID / Reference"
                       value={wdRefs[w.id] || ''}
                       onChange={(e) => setWdRefs((prev) => ({ ...prev, [w.id]: e.target.value }))}
-                      className="h-8 px-3 rounded-lg border border-[#CBD5E1] font-mono flex-1 min-w-[180px]"
+                      className="h-8 px-3 rounded-lg border border-[#26262B] font-mono flex-1 min-w-[180px]"
                     />
                     <button
                       type="button"
                       onClick={() => handleWithdrawalAction(w.id, 'paid')}
-                      className="h-8 px-3 rounded-lg bg-[#059669] text-white font-semibold inline-flex items-center gap-1"
+                      className="h-8 px-3 rounded-lg bg-[#D4AF37] text-[#0B0B0D] font-semibold inline-flex items-center gap-1"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>Mark Paid</span>
@@ -450,13 +450,13 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
                     <button
                       type="button"
                       onClick={() => handleWithdrawalAction(w.id, 'rejected')}
-                      className="h-8 px-3 rounded-lg bg-rose-50 text-rose-700 font-semibold"
+                      className="h-8 px-3 rounded-lg bg-rose-500/10 text-rose-400 font-semibold"
                     >
                       Reject & Refund
                     </button>
                   </div>
                 ) : w.paymentRef ? (
-                  <p className="text-[11px] font-mono text-[#059669]">Ref: {w.paymentRef}</p>
+                  <p className="text-[11px] font-mono text-emerald-400">Ref: {w.paymentRef}</p>
                 ) : null}
               </div>
             ))
@@ -467,7 +467,7 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
       {!loading && subTab === 'messages' && (
         <div className="space-y-3 text-xs">
           {partners.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-8 text-center text-[#64748B]">
+            <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-8 text-center text-[#A1A1AA]">
               No partners yet.
             </div>
           ) : (
@@ -475,27 +475,27 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
               const thread = messages.filter((m) => m.affiliateId === p.id);
               if (thread.length === 0 && !(replyTexts[p.id] || '').length) return null;
               return (
-                <div key={p.id} className="bg-white rounded-2xl border border-[#E2E8F0] p-4 space-y-3">
+                <div key={p.id} className="bg-[#171719] rounded-2xl border border-[#26262B] p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <MessageSquare className="w-4 h-4 text-[#1D4ED8]" />
-                      <span className="font-bold text-[#0F172A]">{p.name}</span>
-                      <span className="font-mono text-[#1D4ED8] font-bold">({p.code})</span>
+                      <MessageSquare className="w-4 h-4 text-[#D4AF37]" />
+                      <span className="font-bold text-[#F5F5F5]">{p.name}</span>
+                      <span className="font-mono text-[#D4AF37] font-bold">({p.code})</span>
                     </div>
                     {p.unreadMessages ? (
-                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[10px]">
+                      <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 font-bold text-[10px]">
                         {p.unreadMessages} unread
                       </span>
                     ) : null}
                   </div>
-                  <div className="max-h-56 overflow-y-auto space-y-2 rounded-xl bg-[#F8FAFC] p-3 border border-[#E2E8F0]">
+                  <div className="max-h-56 overflow-y-auto space-y-2 rounded-xl bg-[#111114] p-3 border border-[#26262B]">
                     {thread.map((m) => (
                       <div key={m.id} className={`flex ${m.sender === 'admin' ? 'justify-end' : 'justify-start'}`}>
                         <div
                           className={`max-w-[80%] rounded-xl px-3 py-2 ${
                             m.sender === 'admin'
-                              ? 'bg-[#0F172A] text-white'
-                              : 'bg-white border border-[#CBD5E1] text-[#0F172A]'
+                              ? 'bg-[#171719] border border-[#26262B] text-[#F5F5F5]'
+                              : 'bg-[#171719] border border-[#26262B] text-[#F5F5F5]'
                           }`}
                         >
                           <p className="whitespace-pre-wrap">{m.text}</p>
@@ -510,12 +510,12 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
                       placeholder={`Reply to ${p.name}...`}
                       value={replyTexts[p.id] || ''}
                       onChange={(e) => setReplyTexts((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                      className="flex-1 h-9 px-3 rounded-lg border border-[#CBD5E1]"
+                      className="flex-1 h-9 px-3 rounded-lg border border-[#26262B]"
                     />
                     <button
                       type="button"
                       onClick={() => handleReply(p.id)}
-                      className="h-9 px-4 rounded-lg bg-[#1D4ED8] text-white font-semibold inline-flex items-center gap-1"
+                      className="h-9 px-4 rounded-lg bg-[#D4AF37] text-[#0B0B0D] font-semibold inline-flex items-center gap-1"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>Reply</span>
@@ -526,7 +526,7 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
             })
           )}
           {messages.length === 0 && (
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-8 text-center text-[#64748B]">
+            <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-8 text-center text-[#A1A1AA]">
               No support messages from affiliate partners yet.
             </div>
           )}
@@ -534,23 +534,23 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
       )}
 
       {!loading && subTab === 'commissions' && (
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 text-xs space-y-3">
-          <h3 className="text-sm font-bold text-[#0F172A]">Automatic Affiliate Commissions</h3>
+        <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 text-xs space-y-3">
+          <h3 className="text-sm font-bold text-[#F5F5F5]">Automatic Affiliate Commissions</h3>
           {commissions.length === 0 ? (
-            <p className="text-[#64748B] py-6 text-center">No affiliate commissions recorded yet.</p>
+            <p className="text-[#A1A1AA] py-6 text-center">No affiliate commissions recorded yet.</p>
           ) : (
-            <div className="divide-y divide-[#F1F5F9]">
+            <div className="divide-y divide-[#26262B]">
               {commissions.map((c) => (
                 <div key={c.id} className="py-2.5 flex items-center justify-between gap-2">
                   <div>
-                    <p className="font-semibold text-[#0F172A]">
+                    <p className="font-semibold text-[#F5F5F5]">
                       {c.affiliateCode} ← {c.sourceUserName} ({c.sourceType})
                     </p>
-                    <p className="text-[11px] text-[#64748B]">
+                    <p className="text-[11px] text-[#A1A1AA]">
                       Member earned {formatBdt(c.userEarnedBdt)} · {c.commissionPct}% · {formatDateTime(c.createdAt, 'en')}
                     </p>
                   </div>
-                  <span className="font-mono font-bold text-[#059669]">+{formatBdt(c.commissionBdt)}</span>
+                  <span className="font-mono font-bold text-emerald-400">+{formatBdt(c.commissionBdt)}</span>
                 </div>
               ))}
             </div>
@@ -559,13 +559,13 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
       )}
 
       {!loading && subTab === 'settings' && (
-        <form onSubmit={handleSaveSettings} className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-4 max-w-md text-xs">
+        <form onSubmit={handleSaveSettings} className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 space-y-4 max-w-md text-xs">
           <div className="flex items-center gap-2">
-            <Settings className="w-4 h-4 text-[#1D4ED8]" />
-            <h3 className="text-sm font-bold text-[#0F172A]">Affiliate Support & Withdrawal Settings</h3>
+            <Settings className="w-4 h-4 text-[#D4AF37]" />
+            <h3 className="text-sm font-bold text-[#F5F5F5]">Affiliate Support & Withdrawal Settings</h3>
           </div>
           <div>
-            <label className="block font-semibold text-[#334155] mb-1">
+            <label className="block font-semibold text-[#D4D4D8] mb-1">
               WhatsApp Support Number (e.g. 01XXXXXXXXX or 8801XXXXXXXXX)
             </label>
             <input
@@ -573,23 +573,23 @@ export const AdminAffiliatesSection: React.FC<AdminAffiliatesSectionProps> = ({ 
               value={waNumber}
               onChange={(e) => setWaNumber(e.target.value)}
               placeholder="8801XXXXXXXXX"
-              className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+              className="w-full h-10 px-3 rounded-lg border border-[#26262B] font-mono"
             />
           </div>
           <div>
-            <label className="block font-semibold text-[#334155] mb-1">Minimum Affiliate Withdrawal (BDT)</label>
+            <label className="block font-semibold text-[#D4D4D8] mb-1">Minimum Affiliate Withdrawal (BDT)</label>
             <input
               type="number"
               min={10}
               value={minWdBdt}
               onChange={(e) => setMinWdBdt(Number(e.target.value))}
-              className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] font-mono"
+              className="w-full h-10 px-3 rounded-lg border border-[#26262B] font-mono"
             />
           </div>
           <button
             type="submit"
             disabled={savingSettings}
-            className="h-10 px-5 rounded-lg bg-[#1D4ED8] text-white font-semibold hover:bg-[#1E40AF] disabled:opacity-60"
+            className="h-10 px-5 rounded-lg bg-[#D4AF37] text-[#0B0B0D] font-semibold hover:bg-[#E8C158] disabled:opacity-60"
           >
             {savingSettings ? 'Saving...' : 'Save Settings'}
           </button>

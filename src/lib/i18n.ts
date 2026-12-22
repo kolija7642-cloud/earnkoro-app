@@ -66,15 +66,15 @@ export function formatDateTime(iso: string, lang: Lang): string {
 }
 
 export const SUBMISSION_STATUS_LABEL: Record<string, { en: string; bn: string; tone: string }> = {
-  pending_review: { en: 'Pending Review', bn: 'পর্যালোচনাধীন', tone: 'text-amber-700' },
-  approved: { en: 'Approved', bn: 'অনুমোদিত', tone: 'text-emerald-700' },
-  rejected: { en: 'Rejected', bn: 'প্রত্যাখ্যাত', tone: 'text-rose-700' },
-  revision_requested: { en: 'Revision Requested', bn: 'সংশোধন প্রয়োজন', tone: 'text-blue-700' },
+  pending_review: { en: 'Pending Review', bn: 'পর্যালোচনাধীন', tone: 'text-amber-400' },
+  approved: { en: 'Approved', bn: 'অনুমোদিত', tone: 'text-emerald-400' },
+  rejected: { en: 'Rejected', bn: 'প্রত্যাখ্যাত', tone: 'text-rose-400' },
+  revision_requested: { en: 'Revision Requested', bn: 'সংশোধন প্রয়োজন', tone: 'text-[#E8C158]' },
 };
 
 export const WITHDRAWAL_STATUS_LABEL: Record<string, { en: string; bn: string; tone: string }> = {
-  pending: { en: 'Pending', bn: 'অপেক্ষমাণ', tone: 'text-amber-700' },
-  under_review: { en: 'Under Review', bn: 'যাচাই চলছে', tone: 'text-blue-700' },
-  paid: { en: 'Paid', bn: 'পরিশোধিত', tone: 'text-emerald-700' },
-  rejected: { en: 'Rejected', bn: 'প্রত্যাখ্যাত', tone: 'text-rose-700' },
+  pending: { en: 'Pending', bn: 'অপেক্ষমাণ', tone: 'text-amber-400' },
+  under_review: { en: 'Under Review', bn: 'যাচাই চলছে', tone: 'text-[#E8C158]' },
+  paid: { en: 'Paid', bn: 'পরিশোধিত', tone: 'text-emerald-400' },
+  rejected: { en: 'Rejected', bn: 'প্রত্যাখ্যাত', tone: 'text-rose-400' },
 };

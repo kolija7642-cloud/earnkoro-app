@@ -5,25 +5,32 @@
   --font-bn: "Hind Siliguri", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Modern Blue + White + Emerald Green palette */
-  --color-ek-blue: #1D4ED8;
-  --color-ek-blue-hover: #1E40AF;
-  --color-ek-blue-soft: #EFF6FF;
-  --color-ek-navy: #0F172A;
+  /* Unified Premium Black, Gold & White palette */
+  --color-ek-canvas: #0B0B0D;
+  --color-ek-surface: #171719;
+  --color-ek-surface-soft: #111114;
+  --color-ek-surface-hover: #1E1E22;
+  --color-ek-border: #26262B;
+  --color-ek-border-gold: rgba(212, 175, 55, 0.25);
 
-  --color-ek-forest: #064E3B;
-  --color-ek-emerald: #059669;
-  --color-ek-emerald-dark: #047857;
-  --color-ek-mint: #ECFDF5;
-
-  --color-ek-gold: #C8961E;
+  --color-ek-gold: #D4AF37;
   --color-ek-gold-light: #E8C158;
+  --color-ek-gold-dark: #B59227;
 
-  --color-ek-canvas: #F8FAFC;
-  --color-ek-surface: #FFFFFF;
-  --color-ek-border: #E2E8F0;
-  --color-ek-ink: #0F172A;
-  --color-ek-muted: #475569;
+  --color-ek-ink: #F5F5F5;
+  --color-ek-muted: #A1A1AA;
+  --color-ek-subtle: #71717A;
+
+  /* Legacy alias tokens remapped to gold/dark for consistency */
+  --color-ek-blue: #D4AF37;
+  --color-ek-blue-hover: #E8C158;
+  --color-ek-blue-soft: rgba(212, 175, 55, 0.12);
+  --color-ek-navy: #0B0B0D;
+
+  --color-ek-forest: #B59227;
+  --color-ek-emerald: #D4AF37;
+  --color-ek-emerald-dark: #E8C158;
+  --color-ek-mint: rgba(212, 175, 55, 0.12);
 
   --color-ek-bkash: #E2136E;
   --color-ek-nagad: #F04E23;
@@ -34,6 +41,7 @@
     font-family: var(--font-sans);
     background-color: var(--color-ek-canvas);
     color: var(--color-ek-ink);
+    color-scheme: dark;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -41,6 +49,12 @@
     overflow-x: hidden;
     background-color: var(--color-ek-canvas);
     color: var(--color-ek-ink);
+  }
+
+  input,
+  textarea,
+  select {
+    color-scheme: dark;
   }
 
   .tabular-nums {
@@ -72,12 +86,56 @@
   }
 }
 
+@keyframes ek-ring-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ek-logo-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ek-glow-breathe {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
 .ek-page-enter {
   animation: ek-settle 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+.ek-splash-ring {
+  animation: ek-ring-spin 1.35s linear infinite;
+}
+
+.ek-splash-logo {
+  animation: ek-logo-in 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ek-splash-glow {
+  animation: ek-glow-breathe 3.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ek-page-enter {
+  .ek-page-enter,
+  .ek-splash-ring,
+  .ek-splash-logo,
+  .ek-splash-glow {
     animation: none;
   }
 }
+

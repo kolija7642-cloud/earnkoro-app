@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowDownToLine,
+  Bell,
   ClipboardList,
   Download,
   Home,
@@ -34,7 +35,9 @@ import { LiveStreamModal } from './components/LiveStreamModal';
 import { UserProfileModal } from './components/UserProfileModal';
 import { AffiliateApp } from './components/affiliate/AffiliateApp';
 import { PublicPortal, type PublicRoute } from './components/PublicPortal';
+import { SplashScreen } from './components/SplashScreen';
 import {
+  ApiError,
   api,
   getUserToken,
   setUserToken,
@@ -180,6 +183,8 @@ export default function App() {
   }>({ taskTab: 'micro', category: 'all' });
 
   const [sessionReady, setSessionReady] = useState(false);
+  const [initError, setInitError] = useState<string | null>(null);
+  const [initAttempt, setInitAttempt] = useState(0);
   const [user, setUser] = useState<ServerUser | null>(null);
   const [settings, setSettings] = useState<PublicSettings>(DEFAULT_PUBLIC_SETTINGS);
   const [withdrawalWindow, setWithdrawalWindow] = useState<WithdrawalWindowInfo>(DEFAULT_WINDOW);
@@ -196,6 +201,7 @@ export default function App() {
   const [adminLoggedIn, setAdminLoggedIn] = useState(false);
 
   const [toast, setToast] = useState<string | null>(null);
+  const [homeNotifOpen, setHomeNotifOpen] = useState(false);
   const [showDownloadModal, setShowDownloadModal] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState<{
     prompt: () => Promise<void>;
@@ -425,6 +431,9 @@ export default function App() {
     setAddaRooms(loadLocalRooms());
 
     const init = async () => {
+      setInitError(null);
+      let fatalError: string | null = null;
+
       try {
         const boot = await api.bootstrap();
         if (!mounted) return;
@@ -432,8 +441,16 @@ export default function App() {
         setWithdrawalWindow(boot.withdrawalWindow);
         setAvailableCategories(boot.availableCategories);
         setActiveTaskCount(boot.activeTaskCount || 0);
-      } catch {
-        // non-fatal
+      } catch (err) {
+        if (!mounted) return;
+        if (err instanceof ApiError && err.status >= 500) {
+          fatalError = 'Unable to connect right now. Please try again.';
+        }
+      }
+
+      if (fatalError) {
+        setInitError(fatalError);
+        return;
       }
 
       try {
@@ -444,10 +461,18 @@ export default function App() {
         setWithdrawalWindow(me.withdrawalWindow);
         setUnreadCount(me.unreadNotifications);
         await loadDashboard();
-      } catch {
-        if (mounted) setUser(null);
-      } finally {
         if (mounted) setSessionReady(true);
+      } catch (err) {
+        if (!mounted) return;
+        if (err instanceof ApiError && err.status === 401) {
+          setUser(null);
+          setSessionReady(true);
+        } else if (err instanceof ApiError && err.status >= 500) {
+          setInitError('Unable to load your session. Please try again.');
+        } else {
+          setUser(null);
+          setSessionReady(true);
+        }
       }
     };
 
@@ -455,7 +480,13 @@ export default function App() {
     return () => {
       mounted = false;
     };
-  }, [loadDashboard]);
+  }, [loadDashboard, initAttempt]);
+
+  const handleRetryInit = useCallback(() => {
+    setInitError(null);
+    setSessionReady(false);
+    setInitAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     const handleBeforeInstall = (e: Event) => {
@@ -528,128 +559,169 @@ export default function App() {
     );
   }
 
-  if (!sessionReady) {
+  const splashOverlay = (
+    <SplashScreen
+      key="ek-splash"
+      visible={!sessionReady || Boolean(initError)}
+      error={initError}
+      onRetry={handleRetryInit}
+    />
+  );
+
+  if (!sessionReady || initError) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
-        <EarnKoroLogo size={40} />
-      </div>
+      <ErrorBoundary>
+        {null}
+        {splashOverlay}
+      </ErrorBoundary>
     );
   }
+
+  let activeContent: React.ReactNode = null;
 
   if (adminLoggedIn) {
-    return (
-      <ErrorBoundary>
-        <AdminPanel
-          onLogout={() => {
-            setAdminLoggedIn(false);
-            setShowAdminLogin(false);
-            if (user) void loadDashboard();
-          }}
-          onDataChanged={() => {
-            if (user) void loadDashboard();
-          }}
-        />
-      </ErrorBoundary>
+    activeContent = (
+      <AdminPanel
+        onLogout={() => {
+          setAdminLoggedIn(false);
+          setShowAdminLogin(false);
+          if (user) void loadDashboard();
+        }}
+        onDataChanged={() => {
+          if (user) void loadDashboard();
+        }}
+      />
+    );
+  } else if (showAdminLogin) {
+    activeContent = (
+      <AdminLoginScreen
+        onSuccess={() => {
+          setAdminLoggedIn(true);
+          setShowAdminLogin(false);
+        }}
+        onCancel={() => setShowAdminLogin(false)}
+      />
+    );
+  } else if (!user && publicRoute !== '/login') {
+    activeContent = (
+      <PublicPortal
+        route={publicRoute}
+        onNavigate={navigatePublic}
+        onLogoTap={handleHeaderLogoClick}
+        activeTaskCount={activeTaskCount}
+      />
+    );
+  } else if (!user) {
+    activeContent = (
+      <LoginScreen
+        onSuccess={(authedUser) => {
+          setUser(authedUser);
+          navigatePath('/');
+          void loadDashboard();
+        }}
+        onSecretAdminTrigger={() => setShowAdminLogin(true)}
+        onNavigatePath={(path) => navigatePublic(path)}
+      />
     );
   }
 
-  if (showAdminLogin) {
+  if (activeContent || !user) {
     return (
       <ErrorBoundary>
-        <AdminLoginScreen
-          onSuccess={() => {
-            setAdminLoggedIn(true);
-            setShowAdminLogin(false);
-          }}
-          onCancel={() => setShowAdminLogin(false)}
-        />
-      </ErrorBoundary>
-    );
-  }
-
-  if (!user && publicRoute !== '/login') {
-    return (
-      <ErrorBoundary>
-        <PublicPortal
-          route={publicRoute}
-          onNavigate={navigatePublic}
-          onLogoTap={handleHeaderLogoClick}
-          activeTaskCount={activeTaskCount}
-        />
-      </ErrorBoundary>
-    );
-  }
-
-  if (!user) {
-    return (
-      <ErrorBoundary>
-        <LoginScreen
-          onSuccess={(authedUser) => {
-            setUser(authedUser);
-            navigatePath('/');
-            void loadDashboard();
-          }}
-          onSecretAdminTrigger={() => setShowAdminLogin(true)}
-          onNavigatePath={(path) => navigatePublic(path)}
-        />
+        {activeContent}
+        {splashOverlay}
       </ErrorBoundary>
     );
   }
 
   const bn = lang === 'bn';
+  const isHomePage = page === 'home';
+
+  const openHomeNotifications = async () => {
+    setHomeNotifOpen(true);
+    if (unreadCount > 0) {
+      try {
+        await api.markNotificationsRead();
+        setUnreadCount(0);
+      } catch {
+        // non-fatal
+      }
+    }
+  };
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
+      <div className="min-h-screen flex flex-col bg-[#0B0B0D] text-[#F5F5F5]">
         {/* Clean 3-Zone Top Navigation Bar */}
-        <header className="sticky top-0 z-30 h-14 md:h-16 bg-white/95 backdrop-blur-md border-b border-[#E2E8F0]">
-          <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-8">
+        <header className="sticky top-0 z-30 h-14 md:h-16 bg-[#0B0B0D]/95 backdrop-blur-md border-b border-[#26262B]">
+          <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4 lg:gap-8">
             <button
               type="button"
               onClick={handleHeaderLogoClick}
-              className="whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-lg select-none"
+              className="whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] rounded-lg select-none"
             >
-              <EarnKoroLogo size={32} />
+              <EarnKoroLogo size={32} inverted />
             </button>
 
-            <nav className="hidden lg:flex items-center gap-7 text-sm font-semibold text-[#475569]">
-              {NAV_ITEMS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleNavigate(item.id)}
-                  className={`relative py-1 whitespace-nowrap shrink-0 transition-colors ${
-                    page === item.id || (item.id === 'wallet' && page === 'convert')
-                      ? 'text-[#1D4ED8]'
-                      : 'hover:text-[#0F172A]'
-                  }`}
-                >
-                  {bn ? item.bn : item.en}
-                  {(page === item.id || (item.id === 'wallet' && page === 'convert')) && (
-                    <span className="absolute left-0 right-0 -bottom-[19px] h-0.5 bg-[#1D4ED8]" />
-                  )}
-                </button>
-              ))}
+            <nav className="hidden lg:flex items-center gap-7 text-sm font-semibold text-[#A1A1AA]">
+              {NAV_ITEMS.map((item) => {
+                const isActive = page === item.id || (item.id === 'wallet' && page === 'convert');
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNavigate(item.id)}
+                    className={`relative py-1 whitespace-nowrap shrink-0 transition-colors ${
+                      isActive ? 'text-[#D4AF37]' : 'hover:text-[#F5F5F5]'
+                    }`}
+                  >
+                    {bn ? item.bn : item.en}
+                    {isActive && (
+                      <span className="absolute left-0 right-0 -bottom-[19px] h-0.5 bg-[#D4AF37]" />
+                    )}
+                  </button>
+                );
+              })}
             </nav>
 
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => handleNavigate('messages')}
-                aria-label={bn ? 'মেসেজ' : 'Messages'}
-                className="relative w-10 h-10 rounded-xl border border-[#E2E8F0] bg-white flex items-center justify-center text-[#334155] hover:border-[#1D4ED8] hover:text-[#1D4ED8] transition-colors"
-              >
-                <MessageCircle className="w-4.5 h-4.5" />
-                {unreadMessagesCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#1D4ED8] text-white text-[10px] font-bold flex items-center justify-center font-mono">
-                    {unreadMessagesCount > 9 ? '9+' : unreadMessagesCount}
-                  </span>
-                )}
-              </button>
+              {isHomePage ? (
+                <button
+                  type="button"
+                  onClick={() => void openHomeNotifications()}
+                  aria-label={bn ? 'নোটিফিকেশন' : 'Notifications'}
+                  className="relative w-10 h-10 rounded-xl border border-[#26262B] bg-[#171719] hover:border-[#D4AF37]/60 flex items-center justify-center text-[#F5F5F5] hover:text-[#D4AF37] transition-colors"
+                >
+                  <Bell className="w-4.5 h-4.5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#D4AF37] text-[#0B0B0D] text-[10px] font-bold flex items-center justify-center font-mono">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('messages')}
+                  aria-label={bn ? 'মেসেজ' : 'Messages'}
+                  className={`relative w-10 h-10 rounded-xl border flex items-center justify-center transition-colors ${
+                    page === 'messages'
+                      ? 'border-[#D4AF37] bg-[#171719] text-[#D4AF37]'
+                      : 'border-[#26262B] bg-[#171719] hover:border-[#D4AF37]/60 text-[#F5F5F5] hover:text-[#D4AF37]'
+                  }`}
+                >
+                  <MessageCircle className="w-4.5 h-4.5" />
+                  {unreadMessagesCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#D4AF37] text-[#0B0B0D] text-[10px] font-bold flex items-center justify-center font-mono">
+                      {unreadMessagesCount > 9 ? '9+' : unreadMessagesCount}
+                    </span>
+                  )}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => handleNavigate('wallet')}
-                className="px-4 h-10 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-semibold font-mono tabular-nums whitespace-nowrap shrink-0 transition-colors"
+                className="px-3.5 sm:px-4 h-10 rounded-xl bg-[#171719] hover:bg-[#1E1E22] border border-[#D4AF37]/50 text-[#D4AF37] text-xs font-bold font-mono tabular-nums whitespace-nowrap shrink-0 transition-colors"
               >
                 {formatBdt(user.availableBdt)}
               </button>
@@ -657,7 +729,7 @@ export default function App() {
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-24 lg:pb-12">
+        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-28 lg:pb-12">
           {page === 'home' && (
             <HomePage
               user={user}
@@ -688,6 +760,8 @@ export default function App() {
               onOpenStartLive={() => setShowStartLiveModal(true)}
               onOpenProfile={(uid) => setProfileModalUid(uid)}
               onToast={showToast}
+              notifOpen={homeNotifOpen}
+              onCloseNotif={() => setHomeNotifOpen(false)}
             />
           )}
 
@@ -904,15 +978,16 @@ export default function App() {
           )}
         </main>
 
-        <div className="pb-16 lg:pb-0">
+        <div className="pb-20 lg:pb-0">
           <LegalFooter
             onNavigatePath={navigatePath}
             summaryText="100 Coins = 1 Taka · bKash / Nagad / Rocket"
+            dark
           />
         </div>
 
         {/* Mobile Bottom Navigation */}
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] pb-safe">
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-[#0B0B0D]/95 backdrop-blur-md border-t border-[#26262B] pb-safe">
           <div className="grid grid-cols-6 h-full items-center">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -923,11 +998,11 @@ export default function App() {
                   type="button"
                   onClick={() => handleNavigate(item.id)}
                   className={`flex flex-col items-center justify-center h-full gap-0.5 min-w-[44px] transition-colors ${
-                    active ? 'text-[#1D4ED8]' : 'text-[#64748B]'
+                    active ? 'text-[#D4AF37]' : 'text-[#A1A1AA] hover:text-[#F5F5F5]'
                   }`}
                 >
                   <Icon className="w-5 h-5" strokeWidth={active ? 2.4 : 1.9} />
-                  <span className="text-[10px] sm:text-[11px] font-semibold tracking-tight truncate max-w-full px-0.5">
+                  <span className="text-[10px] sm:text-[11px] font-semibold tracking-tight leading-tight px-0.5">
                     {bn ? item.bn : item.en}
                   </span>
                 </button>
@@ -939,26 +1014,26 @@ export default function App() {
         {/* App Download Popup */}
         {showDownloadModal && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/50 backdrop-blur-xs p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
             onClick={() => setShowDownloadModal(false)}
           >
             <div
-              className="relative w-full max-w-xs rounded-3xl bg-white p-6 shadow-2xl border border-[#E2E8F0] text-center space-y-4"
+              className="relative w-full max-w-xs rounded-2xl bg-[#171719] p-6 shadow-2xl border border-[#D4AF37]/25 text-center space-y-4"
               onClick={(e) => e.stopPropagation()}
             >
               <button
                 type="button"
                 onClick={() => setShowDownloadModal(false)}
                 aria-label="Close"
-                className="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center text-[#64748B] hover:bg-[#F1F5F9]"
+                className="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center text-[#A1A1AA] hover:text-[#F5F5F5] hover:bg-[#1E1E22]"
               >
                 <X className="w-4 h-4" />
               </button>
               <div className="flex flex-col items-center gap-3 pt-1">
-                <EarnKoroLogo size={44} showWordmark={false} />
+                <EarnKoroLogo size={44} showWordmark={false} inverted />
                 <div>
-                  <h2 className="text-lg font-bold text-[#0F172A]">App Download</h2>
-                  <p className="text-xs text-[#64748B] mt-1">
+                  <h2 className="text-lg font-bold text-[#F5F5F5]">App Download</h2>
+                  <p className="text-xs text-[#A1A1AA] mt-1">
                     {bn ? 'EarnKoro মোবাইল ওয়েব অ্যাপ' : 'EarnKoro Mobile Web App'}
                   </p>
                 </div>
@@ -966,7 +1041,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleDownloadApp}
-                className="w-full h-11 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+                className="w-full h-11 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors"
               >
                 <Download className="w-4 h-4" />
                 <span>Download</span>
@@ -1029,7 +1104,7 @@ export default function App() {
         {/* Start Live Modal */}
         {showStartLiveModal && (
           <div
-            className="fixed inset-0 z-50 bg-[#0F172A]/60 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
             onClick={() => setShowStartLiveModal(false)}
           >
             <form
@@ -1051,12 +1126,12 @@ export default function App() {
                 }
               }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-sm bg-white rounded-3xl border border-[#E2E8F0] p-6 shadow-2xl space-y-4 text-xs"
+              className="w-full max-w-sm bg-[#171719] rounded-2xl border border-[#D4AF37]/25 p-6 shadow-2xl space-y-4 text-xs"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Radio className="w-5 h-5 text-rose-600" />
-                  <h3 className="text-base font-bold text-[#0F172A]">
+                  <Radio className="w-5 h-5 text-rose-400" />
+                  <h3 className="text-base font-bold text-[#F5F5F5]">
                     {bn ? 'লাইভ শুরু করুন' : 'Start Live Stream'}
                   </h3>
                 </div>
@@ -1064,13 +1139,13 @@ export default function App() {
                   type="button"
                   onClick={() => setShowStartLiveModal(false)}
                   aria-label="Close"
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-[#64748B] hover:bg-[#F1F5F9]"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-[#A1A1AA] hover:text-[#F5F5F5] hover:bg-[#1E1E22]"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
               {!liveConfigured && (
-                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-amber-900 leading-relaxed">
+                <div className="rounded-xl bg-amber-500/12 border border-amber-500/30 p-3 text-amber-300 leading-relaxed">
                   {bn
                     ? 'ভিডিও স্ট্রিমিং প্রোভাইডার (LiveKit/Agora/Mux) সার্ভারে কনফিগার করা হয়নি। কনফিগার করার পর লাইভ ভিডিও চালু হবে।'
                     : 'Live streaming provider (LiveKit/Agora/Mux) is not configured on the server yet.'}
@@ -1082,19 +1157,19 @@ export default function App() {
                 value={liveTitle}
                 onChange={(e) => setLiveTitle(e.target.value)}
                 placeholder={bn ? 'লাইভের শিরোনাম' : 'Live title'}
-                className="w-full h-10 px-3.5 rounded-xl border border-[#CBD5E1]"
+                className="w-full h-10 px-3.5 rounded-xl bg-[#0B0B0D] border border-[#26262B] text-[#F5F5F5] placeholder-[#71717A] focus:outline-none focus:border-[#D4AF37]"
               />
               <textarea
                 rows={2}
                 value={liveDesc}
                 onChange={(e) => setLiveDesc(e.target.value)}
                 placeholder={bn ? 'সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)' : 'Short description (optional)'}
-                className="w-full p-3 rounded-xl border border-[#CBD5E1]"
+                className="w-full p-3 rounded-xl bg-[#0B0B0D] border border-[#26262B] text-[#F5F5F5] placeholder-[#71717A] focus:outline-none focus:border-[#D4AF37]"
               />
               <button
                 type="submit"
                 disabled={startingLive || !liveConfigured}
-                className="w-full h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold disabled:opacity-50"
+                className="w-full h-11 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] font-bold disabled:opacity-50"
               >
                 {startingLive ? (bn ? 'শুরু হচ্ছে...' : 'Starting...') : bn ? 'লাইভ চালু করুন' : 'Go Live'}
               </button>
@@ -1103,11 +1178,12 @@ export default function App() {
         )}
 
         {toast && (
-          <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[#0F172A] text-white text-xs font-semibold shadow-xl whitespace-nowrap max-w-[92vw] truncate">
+          <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[#171719] border border-[#D4AF37]/40 text-[#F5F5F5] text-xs font-semibold shadow-2xl whitespace-nowrap max-w-[92vw] truncate">
             {toast}
           </div>
         )}
       </div>
+      {splashOverlay}
     </ErrorBoundary>
   );
 }

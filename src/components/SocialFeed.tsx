@@ -276,13 +276,13 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
           alt={name}
           loading="lazy"
           referrerPolicy="no-referrer"
-          className={`${sizeClass} rounded-2xl object-cover shrink-0 border border-[#E2E8F0]`}
+          className={`${sizeClass} rounded-2xl object-cover shrink-0 border border-[#26262B]`}
         />
       );
     }
     return (
       <div
-        className={`${sizeClass} rounded-2xl bg-[#1D4ED8] text-white font-bold text-xs flex items-center justify-center shrink-0`}
+        className={`${sizeClass} rounded-2xl bg-[#D4AF37] text-[#0B0B0D] font-bold text-xs flex items-center justify-center shrink-0`}
       >
         {initials}
       </div>
@@ -292,10 +292,10 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-bold text-[#0F172A]">
+        <h2 className="text-lg font-bold text-[#F5F5F5]">
           {bn ? 'সোশ্যাল ফিড' : 'Community Feed'}
         </h2>
-        <span className="text-xs text-[#64748B]">
+        <span className="text-xs text-[#A1A1AA]">
           {bn ? 'সব সদস্যের পোস্ট' : 'Posts from all members'}
         </span>
       </div>
@@ -303,7 +303,7 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
       {/* Post Composer */}
       <form
         onSubmit={handleCreatePost}
-        className="bg-white rounded-3xl border border-[#E2E8F0] p-4 sm:p-5 space-y-3.5"
+        className="bg-[#171719] rounded-2xl border border-[#26262B] p-4 sm:p-5 space-y-3.5"
       >
         <div className="flex items-start gap-3">
           {renderAvatar(user.name, user.avatarUrl)}
@@ -316,18 +316,18 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
                 ? `${user.name.split(' ')[0]}, আপনার মনে কী চলছে?`
                 : `What's on your mind, ${user.name.split(' ')[0]}?`
             }
-            className="flex-1 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] px-3.5 py-2.5 text-sm text-[#0F172A] focus:outline-none focus:border-[#1D4ED8] resize-none"
+            className="flex-1 rounded-2xl bg-[#111114] border border-[#26262B] px-3.5 py-2.5 text-sm text-[#F5F5F5] focus:outline-none focus:border-[#D4AF37] resize-none"
           />
         </div>
 
         {/* Media Preview BEFORE Posting */}
         {mediaPreview && (
-          <div className="relative rounded-2xl overflow-hidden border border-[#E2E8F0] bg-[#0F172A]/5">
+          <div className="relative rounded-2xl overflow-hidden border border-[#26262B] bg-[#111114]">
             {mediaPreview.kind === 'image' ? (
               <img
                 src={mediaPreview.dataUrl}
                 alt="Post preview"
-                className="w-full max-h-80 object-contain bg-[#F8FAFC]"
+                className="w-full max-h-80 object-contain bg-[#111114]"
               />
             ) : (
               <video
@@ -341,17 +341,17 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
               type="button"
               onClick={() => setMediaPreview(null)}
               aria-label="Remove media"
-              className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-[#0F172A]/80 text-white flex items-center justify-center hover:bg-[#0F172A]"
+              className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-[#0B0B0D]/90 text-white flex items-center justify-center hover:bg-[#0B0B0D]"
             >
               <X className="w-4 h-4" />
             </button>
-            <p className="px-3 py-1.5 text-[11px] text-[#475569] bg-white border-t border-[#E2E8F0] truncate">
+            <p className="px-3 py-1.5 text-[11px] text-[#A1A1AA] bg-[#171719] border-t border-[#26262B] truncate">
               {bn ? 'প্রিভিউ:' : 'Preview:'} {mediaPreview.name}
             </p>
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F1F5F9]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#26262B]">
           <div className="flex items-center gap-2">
             <input
               ref={imageInputRef}
@@ -370,7 +370,7 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
             <button
               type="button"
               onClick={() => imageInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#E2E8F0] text-xs font-semibold text-[#059669] hover:bg-[#ECFDF5] whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#26262B] text-xs font-semibold text-emerald-400 hover:bg-[#D4AF37]/12 whitespace-nowrap shrink-0"
             >
               <ImageIcon className="w-4 h-4" />
               {bn ? 'ছবি' : 'Photo'}
@@ -378,7 +378,7 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
             <button
               type="button"
               onClick={() => videoInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#E2E8F0] text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF] whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#26262B] text-xs font-semibold text-[#D4AF37] hover:bg-[#D4AF37]/12 whitespace-nowrap shrink-0"
             >
               <VideoIcon className="w-4 h-4" />
               {bn ? 'ভিডিও' : 'Video'}
@@ -388,7 +388,7 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
           <button
             type="submit"
             disabled={posting || (!composerText.trim() && !mediaPreview)}
-            className="inline-flex items-center gap-1.5 h-9 px-5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold disabled:opacity-50 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 h-9 px-5 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] text-xs font-semibold disabled:opacity-50 whitespace-nowrap shrink-0"
           >
             <Send className="w-3.5 h-3.5" />
             {posting ? (bn ? 'পোস্ট হচ্ছে...' : 'Posting...') : bn ? 'পোস্ট করুন' : 'Post'}
@@ -399,11 +399,11 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
       {/* Feed List */}
       {loading ? (
         <div className="space-y-4">
-          <div className="h-36 bg-white rounded-3xl border border-[#E2E8F0] animate-pulse" />
-          <div className="h-36 bg-white rounded-3xl border border-[#E2E8F0] animate-pulse" />
+          <div className="h-36 bg-[#171719] rounded-2xl border border-[#26262B] animate-pulse" />
+          <div className="h-36 bg-[#171719] rounded-2xl border border-[#26262B] animate-pulse" />
         </div>
       ) : posts.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-[#E2E8F0] p-8 text-center text-xs text-[#64748B]">
+        <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-8 text-center text-xs text-[#A1A1AA]">
           {bn
             ? 'এখনো কোনো পোস্ট নেই। প্রথম পোস্টটি করে সবার সাথে শেয়ার করুন!'
             : 'No community posts yet. Share the first update with EarnKoro members!'}
@@ -417,7 +417,7 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
             return (
               <article
                 key={post.id}
-                className="bg-white rounded-3xl border border-[#E2E8F0] p-4 sm:p-5 space-y-3.5"
+                className="bg-[#171719] rounded-2xl border border-[#26262B] p-4 sm:p-5 space-y-3.5"
               >
                 {/* Post Header */}
                 <div className="flex items-start justify-between gap-3">
@@ -428,10 +428,10 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
                   >
                     {renderAvatar(post.authorName, post.authorAvatar)}
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-[#0F172A] truncate">
+                      <p className="text-sm font-bold text-[#F5F5F5] truncate">
                         {post.authorName}
                       </p>
-                      <p className="text-[11px] text-[#64748B]">
+                      <p className="text-[11px] text-[#A1A1AA]">
                         {formatDateTime(post.createdAt, lang)}
                         {post.updatedAt !== post.createdAt
                           ? bn
@@ -452,7 +452,7 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
                             setEditingText(post.content);
                           }}
                           aria-label={bn ? 'সম্পাদনা' : 'Edit post'}
-                          className="w-8 h-8 rounded-lg flex items-center justify-center text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#1D4ED8]"
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-[#A1A1AA] hover:bg-[#0B0B0D] hover:text-[#D4AF37]"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
@@ -460,7 +460,7 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
                           type="button"
                           onClick={() => handleDeletePost(post.id)}
                           aria-label={bn ? 'মুছে ফেলুন' : 'Delete post'}
-                          className="w-8 h-8 rounded-lg flex items-center justify-center text-[#64748B] hover:bg-rose-50 hover:text-rose-600"
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-[#A1A1AA] hover:bg-rose-500/10 hover:text-rose-400"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -472,7 +472,7 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
                           setReportingPostId((cur) => (cur === post.id ? null : post.id))
                         }
                         aria-label={bn ? 'রিপোর্ট' : 'Report post'}
-                        className="w-8 h-8 rounded-lg flex items-center justify-center text-[#64748B] hover:bg-rose-50 hover:text-rose-600"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-[#A1A1AA] hover:bg-rose-500/10 hover:text-rose-400"
                       >
                         <Flag className="w-3.5 h-3.5" />
                       </button>
@@ -487,20 +487,20 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
                       rows={3}
                       value={editingText}
                       onChange={(e) => setEditingText(e.target.value)}
-                      className="w-full rounded-xl border border-[#1D4ED8] p-3 text-sm focus:outline-none"
+                      className="w-full rounded-xl border border-[#D4AF37] p-3 text-sm focus:outline-none"
                     />
                     <div className="flex items-center justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => setEditingPostId(null)}
-                        className="h-8 px-3 rounded-lg border border-[#CBD5E1] text-xs font-semibold text-[#334155]"
+                        className="h-8 px-3 rounded-lg border border-[#26262B] text-xs font-semibold text-[#D4D4D8]"
                       >
                         {bn ? 'বাতিল' : 'Cancel'}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleSaveEdit(post.id)}
-                        className="h-8 px-3 rounded-lg bg-[#1D4ED8] text-white text-xs font-semibold"
+                        className="h-8 px-3 rounded-lg bg-[#D4AF37] text-[#0B0B0D] text-xs font-semibold"
                       >
                         {bn ? 'সংরক্ষণ' : 'Save'}
                       </button>
@@ -508,7 +508,7 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
                   </div>
                 ) : (
                   post.content && (
-                    <p className="text-sm text-[#0F172A] leading-relaxed whitespace-pre-line break-words">
+                    <p className="text-sm text-[#F5F5F5] leading-relaxed whitespace-pre-line break-words">
                       {post.content}
                     </p>
                   )
@@ -521,7 +521,7 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
                     alt={post.authorName}
                     loading="lazy"
                     referrerPolicy="no-referrer"
-                    className="w-full max-h-[460px] object-cover rounded-2xl border border-[#E2E8F0]"
+                    className="w-full max-h-[460px] object-cover rounded-2xl border border-[#26262B]"
                   />
                 )}
                 {post.mediaType === 'video' && post.mediaDataUrl && (
@@ -537,7 +537,7 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
                 {reportingPostId === post.id && (
                   <form
                     onSubmit={(e) => handleReportPost(e, post.id)}
-                    className="flex gap-2 bg-rose-50 p-3 rounded-2xl border border-rose-100"
+                    className="flex gap-2 bg-rose-500/10 p-3 rounded-2xl border border-rose-500/25"
                   >
                     <input
                       type="text"
@@ -545,11 +545,11 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
                       value={reportReason}
                       onChange={(e) => setReportReason(e.target.value)}
                       placeholder={bn ? 'রিপোর্টের কারণ লিখুন...' : 'Why are you reporting this post?'}
-                      className="flex-1 h-9 px-3 rounded-lg border border-rose-200 bg-white text-xs"
+                      className="flex-1 h-9 px-3 rounded-lg border border-rose-500/30 bg-[#171719] text-xs"
                     />
                     <button
                       type="submit"
-                      className="h-9 px-3 rounded-lg bg-rose-600 text-white text-xs font-semibold shrink-0"
+                      className="h-9 px-3 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-400 text-xs font-semibold shrink-0"
                     >
                       {bn ? 'পাঠান' : 'Send'}
                     </button>
@@ -557,14 +557,14 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
                 )}
 
                 {/* Actions Row */}
-                <div className="pt-2.5 border-t border-[#F1F5F9] grid grid-cols-3 gap-2 text-xs font-semibold">
+                <div className="pt-2.5 border-t border-[#26262B] grid grid-cols-3 gap-2 text-xs font-semibold">
                   <button
                     type="button"
                     onClick={() => handleLike(post.id)}
                     className={`h-9 rounded-xl inline-flex items-center justify-center gap-1.5 transition-colors ${
                       post.likedByMe
-                        ? 'text-rose-600 bg-rose-50'
-                        : 'text-[#475569] hover:bg-[#F8FAFC]'
+                        ? 'text-rose-400 bg-rose-500/10'
+                        : 'text-[#A1A1AA] hover:bg-[#111114]'
                     }`}
                   >
                     <Heart className={`w-4 h-4 ${post.likedByMe ? 'fill-rose-600' : ''}`} />
@@ -577,8 +577,8 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
                     onClick={() => handleToggleComments(post.id)}
                     className={`h-9 rounded-xl inline-flex items-center justify-center gap-1.5 transition-colors ${
                       commentsOpen
-                        ? 'text-[#1D4ED8] bg-[#EFF6FF]'
-                        : 'text-[#475569] hover:bg-[#F8FAFC]'
+                        ? 'text-[#D4AF37] bg-[#D4AF37]/12'
+                        : 'text-[#A1A1AA] hover:bg-[#111114]'
                     }`}
                   >
                     <MessageSquare className="w-4 h-4" />
@@ -589,7 +589,7 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
                   <button
                     type="button"
                     onClick={() => handleShare(post)}
-                    className="h-9 rounded-xl inline-flex items-center justify-center gap-1.5 text-[#475569] hover:bg-[#F8FAFC] transition-colors"
+                    className="h-9 rounded-xl inline-flex items-center justify-center gap-1.5 text-[#A1A1AA] hover:bg-[#111114] transition-colors"
                   >
                     <Share2 className="w-4 h-4" />
                     <span className="font-mono tabular-nums">{post.shareCount}</span>
@@ -599,13 +599,13 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
 
                 {/* Comments Drawer */}
                 {commentsOpen && (
-                  <div className="pt-3 border-t border-[#F1F5F9] space-y-3">
+                  <div className="pt-3 border-t border-[#26262B] space-y-3">
                     {loadingCommentsId === post.id ? (
-                      <p className="text-xs text-[#64748B] text-center py-2">
+                      <p className="text-xs text-[#A1A1AA] text-center py-2">
                         {bn ? 'কমেন্ট লোড হচ্ছে...' : 'Loading comments...'}
                       </p>
                     ) : comments.length === 0 ? (
-                      <p className="text-xs text-[#64748B] text-center py-2">
+                      <p className="text-xs text-[#A1A1AA] text-center py-2">
                         {bn ? 'এখনো কোনো কমেন্ট নেই।' : 'No comments yet.'}
                       </p>
                     ) : (
@@ -619,12 +619,12 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
                             >
                               {renderAvatar(c.authorName, c.authorAvatar, 'w-7 h-7')}
                             </button>
-                            <div className="flex-1 min-w-0 bg-[#F8FAFC] rounded-2xl px-3 py-2">
+                            <div className="flex-1 min-w-0 bg-[#111114] rounded-2xl px-3 py-2">
                               <div className="flex items-center justify-between gap-2">
                                 <button
                                   type="button"
                                   onClick={() => onOpenProfile(c.authorId)}
-                                  className="font-bold text-[#0F172A] hover:underline truncate"
+                                  className="font-bold text-[#F5F5F5] hover:underline truncate"
                                 >
                                   {c.authorName}
                                 </button>
@@ -633,13 +633,13 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
                                     type="button"
                                     onClick={() => handleDeleteComment(post.id, c.id)}
                                     aria-label="Delete comment"
-                                    className="text-[#94A3B8] hover:text-rose-600"
+                                    className="text-[#A1A1AA] hover:text-rose-400"
                                   >
                                     <Trash2 className="w-3 h-3" />
                                   </button>
                                 )}
                               </div>
-                              <p className="text-[#334155] mt-0.5 break-words">{c.content}</p>
+                              <p className="text-[#D4D4D8] mt-0.5 break-words">{c.content}</p>
                             </div>
                           </div>
                         ))}
@@ -654,12 +654,12 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
                           setCommentDraftMap((prev) => ({ ...prev, [post.id]: e.target.value }))
                         }
                         placeholder={bn ? 'একটি কমেন্ট লিখুন...' : 'Write a comment...'}
-                        className="flex-1 h-9 px-3.5 rounded-xl border border-[#CBD5E1] text-xs focus:outline-none focus:border-[#1D4ED8]"
+                        className="flex-1 h-9 px-3.5 rounded-xl border border-[#26262B] text-xs focus:outline-none focus:border-[#D4AF37]"
                       />
                       <button
                         type="submit"
                         aria-label="Send comment"
-                        className="w-9 h-9 rounded-xl bg-[#1D4ED8] text-white flex items-center justify-center shrink-0 hover:bg-[#1E40AF]"
+                        className="w-9 h-9 rounded-xl bg-[#D4AF37] text-[#0B0B0D] flex items-center justify-center shrink-0 hover:bg-[#E8C158]"
                       >
                         <Send className="w-3.5 h-3.5" />
                       </button>
@@ -675,7 +675,7 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
               type="button"
               disabled={loadingMore}
               onClick={() => void loadFeed(posts.length, true)}
-              className="w-full h-11 rounded-2xl bg-white border border-[#E2E8F0] hover:border-[#1D4ED8] text-xs font-bold text-[#1D4ED8] transition-colors disabled:opacity-60"
+              className="w-full h-11 rounded-2xl bg-[#171719] border border-[#26262B] hover:border-[#D4AF37] text-xs font-bold text-[#D4AF37] transition-colors disabled:opacity-60"
             >
               {loadingMore
                 ? bn

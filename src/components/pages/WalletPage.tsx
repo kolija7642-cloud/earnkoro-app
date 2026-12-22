@@ -61,113 +61,125 @@ export const WalletPage: React.FC<WalletPageProps> = ({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#0F172A] tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#F5F5F5] tracking-tight">
             {bn ? 'ওয়ালেট ও হিসাব' : 'Wallet & Ledger'}
           </h1>
-          <p className="text-xs text-[#64748B] mt-0.5">
+          <p className="text-xs sm:text-sm text-[#A1A1AA] mt-0.5">
             {bn
               ? 'পয়েন্ট ও টাকা আলাদাভাবে সংরক্ষিত ও যাচাইযোগ্য।'
               : 'Separate audited balances for points, BDT, and reserved withdrawals.'}
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => onNavigate('convert')}
-            className="inline-flex items-center gap-2 px-4 h-11 rounded-xl bg-[#1D4ED8] text-white text-xs sm:text-sm font-semibold hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 px-4 h-11 rounded-xl bg-[#171719] hover:bg-[#1E1E22] border border-[#D4AF37]/50 text-[#D4AF37] text-xs sm:text-sm font-bold transition-colors whitespace-nowrap"
           >
-            <ArrowRightLeft className="w-4 h-4" />
-            {bn ? 'পয়েন্ট কনভার্ট' : 'Convert Points'}
+            <ArrowRightLeft className="w-4 h-4 shrink-0" />
+            <span>{bn ? 'পয়েন্ট কনভার্ট' : 'Convert Points'}</span>
           </button>
           <button
             type="button"
             onClick={() => onNavigate('withdraw')}
-            className="inline-flex items-center gap-1.5 px-4 h-11 rounded-xl bg-[#059669] text-white text-xs sm:text-sm font-semibold hover:bg-[#047857] transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 px-4 h-11 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] text-xs sm:text-sm font-bold transition-colors whitespace-nowrap"
           >
-            {bn ? 'উত্তোলন' : 'Withdraw'}
-            <ArrowUpRight className="w-4 h-4" />
+            <span>{bn ? 'উত্তোলন' : 'Withdraw'}</span>
+            <ArrowUpRight className="w-4 h-4 shrink-0" />
           </button>
         </div>
       </div>
 
-      {/* 4 Separate Balances */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-3xl border border-[#E2E8F0] p-5 space-y-2.5">
-          <div className="flex items-center justify-between text-xs font-medium text-[#64748B]">
+      {/* 4 Clearly Distinguishable Balance Cards */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Available Points */}
+        <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#A1A1AA]">
             <span>{bn ? 'উপলব্ধ পয়েন্ট' : 'Available Points'}</span>
-            <Coins className="w-4 h-4 text-[#1D4ED8]" />
+            <span className="w-8 h-8 rounded-lg bg-[#D4AF37]/12 text-[#D4AF37] flex items-center justify-center shrink-0">
+              <Coins className="w-4 h-4" />
+            </span>
           </div>
-          <p className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#0F172A]">
+          <p className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#F5F5F5]">
             {user.availablePoints.toLocaleString('en-US')}
           </p>
-          <p className="text-[11px] text-[#059669] font-mono tabular-nums">
+          <p className="text-xs text-[#D4AF37] font-mono tabular-nums">
             ≈ {formatBdt(estimatedBdt)}
           </p>
         </div>
 
-        <div className="bg-white rounded-3xl border border-[#E2E8F0] p-5 space-y-2.5">
-          <div className="flex items-center justify-between text-xs font-medium text-[#64748B]">
+        {/* Pending Points */}
+        <div className="bg-[#171719] rounded-2xl border border-amber-500/25 p-5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#A1A1AA]">
             <span>{bn ? 'পেন্ডিং পয়েন্ট' : 'Pending Points'}</span>
-            <Clock className="w-4 h-4 text-amber-600" />
+            <span className="w-8 h-8 rounded-lg bg-amber-500/12 text-amber-400 flex items-center justify-center shrink-0">
+              <Clock className="w-4 h-4" />
+            </span>
           </div>
-          <p className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#0F172A]">
+          <p className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-amber-300">
             {user.pendingPoints.toLocaleString('en-US')}
           </p>
-          <p className="text-[11px] text-[#64748B]">
+          <p className="text-xs text-[#A1A1AA]">
             {bn ? 'কনভার্টযোগ্য নয়' : 'Not convertible yet'}
           </p>
         </div>
 
-        <div className="bg-[#065F46] rounded-3xl p-5 text-white space-y-2.5">
-          <div className="flex items-center justify-between text-xs font-medium text-emerald-100">
+        {/* Available BDT (Featured Gold-Bordered Card) */}
+        <div className="bg-gradient-to-br from-[#1B1810] via-[#171719] to-[#171719] rounded-2xl border border-[#D4AF37]/55 p-5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#E8C158]">
             <span>{bn ? 'উপলব্ধ টাকা' : 'Available BDT'}</span>
-            <Wallet className="w-4 h-4 text-emerald-200" />
+            <span className="w-8 h-8 rounded-lg bg-[#D4AF37] text-[#0B0B0D] flex items-center justify-center shrink-0">
+              <Wallet className="w-4 h-4" />
+            </span>
           </div>
-          <p className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums">
+          <p className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#F5F5F5]">
             {formatBdt(user.availableBdt)}
           </p>
-          <p className="text-[11px] text-emerald-100/90">
+          <p className="text-xs text-[#D4D4D8]">
             {bn ? 'মাসিক উইন্ডোতে তোলা যাবে' : 'Eligible during 10th–15th'}
           </p>
         </div>
 
-        <div className="bg-white rounded-3xl border border-[#E2E8F0] p-5 space-y-2.5">
-          <div className="flex items-center justify-between text-xs font-medium text-[#64748B]">
+        {/* Reserved Withdrawal */}
+        <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#A1A1AA]">
             <span>{bn ? 'রিজার্ভড উত্তোলন' : 'Reserved Withdrawal'}</span>
-            <Lock className="w-4 h-4 text-[#1D4ED8]" />
+            <span className="w-8 h-8 rounded-lg bg-[#26262B] text-[#D4D4D8] flex items-center justify-center shrink-0">
+              <Lock className="w-4 h-4" />
+            </span>
           </div>
-          <p className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#0F172A]">
+          <p className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#D4D4D8]">
             {formatBdt(user.reservedBdt)}
           </p>
-          <p className="text-[11px] text-[#64748B]">
+          <p className="text-xs text-[#A1A1AA]">
             {bn ? 'প্রত্যাখ্যাত হলে ফেরত যাবে' : 'Returned if rejected'}
           </p>
         </div>
       </section>
 
       {/* Conversion Rate Shortcut Strip */}
-      <section className="rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <p className="text-sm font-bold text-[#1E3A8A]">
+      <section className="rounded-2xl bg-[#171719] border border-[#D4AF37]/25 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5 min-w-0">
+          <p className="text-sm font-bold text-[#F5F5F5]">
             {bn ? 'পয়েন্ট কনভার্সন রেট' : 'Point Conversion Rate'}
           </p>
-          <p className="text-xs text-[#1E40AF] font-mono tabular-nums">
+          <p className="text-xs text-[#D4AF37] font-mono tabular-nums break-words">
             {rate} pts = ৳10 · 1 pt = ৳{(10 / rate).toFixed(2)} · {(rate * 10).toLocaleString()} pts = ৳100 · {(rate * 50).toLocaleString()} pts = ৳500
           </p>
         </div>
         <button
           type="button"
           onClick={() => onNavigate('convert')}
-          className="px-4 h-10 rounded-xl bg-white border border-[#93C5FD] text-xs font-semibold text-[#1D4ED8] hover:bg-blue-50 whitespace-nowrap self-start sm:self-center"
+          className="px-4 h-10 rounded-xl bg-[#111114] border border-[#D4AF37]/40 text-xs font-bold text-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#0B0B0D] transition-colors whitespace-nowrap self-start sm:self-center"
         >
           {bn ? 'আলাদা কনভার্ট পেজ খুলুন' : 'Open Convert Points'}
         </button>
       </section>
 
       {/* Auditable Transaction Ledger */}
-      <section className="bg-white rounded-3xl border border-[#E2E8F0] overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#F1F5F9] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <h2 className="text-base font-bold text-[#0F172A]">
+      <section className="bg-[#171719] rounded-2xl border border-[#26262B] overflow-hidden">
+        <div className="px-5 sm:px-6 py-4 border-b border-[#26262B] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <h2 className="text-base font-bold text-[#F5F5F5]">
             {bn ? 'লেনদেন খতিয়ান' : 'Transaction Ledger'}
           </h2>
           <div className="flex flex-wrap gap-1.5">
@@ -176,10 +188,10 @@ export const WalletPage: React.FC<WalletPageProps> = ({
                 key={f.id}
                 type="button"
                 onClick={() => setFilter(f.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                   filter === f.id
-                    ? 'bg-[#1D4ED8] text-white'
-                    : 'bg-[#F8FAFC] text-[#475569] hover:text-[#0F172A]'
+                    ? 'bg-[#D4AF37] text-[#0B0B0D]'
+                    : 'bg-[#111114] border border-[#26262B] text-[#A1A1AA] hover:text-[#F5F5F5]'
                 }`}
               >
                 {bn ? f.bn : f.en}
@@ -189,29 +201,29 @@ export const WalletPage: React.FC<WalletPageProps> = ({
         </div>
 
         {loading ? (
-          <p className="p-8 text-center text-xs text-[#64748B]">
+          <p className="p-8 text-center text-xs text-[#A1A1AA]">
             {bn ? 'লোড হচ্ছে...' : 'Loading transactions...'}
           </p>
         ) : error ? (
           <div className="p-8 text-center space-y-2">
-            <p className="text-xs font-semibold text-rose-600">{error}</p>
+            <p className="text-xs font-semibold text-rose-400">{error}</p>
             <button
               type="button"
               onClick={loadWallet}
-              className="text-xs font-semibold text-[#1D4ED8] underline"
+              className="text-xs font-semibold text-[#D4AF37] underline"
             >
               {bn ? 'পুনরায় চেষ্টা করুন' : 'Retry'}
             </button>
           </div>
         ) : transactions.length === 0 ? (
-          <p className="p-10 text-center text-xs text-[#64748B]">
+          <p className="p-10 text-center text-xs text-[#A1A1AA]">
             {bn ? 'এই ফিল্টারে কোনো লেনদেন পাওয়া যায়নি।' : 'No transactions found for this filter.'}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#F1F5F9] text-[11px] font-semibold text-[#64748B] bg-[#F8FAFC]">
+                <tr className="border-b border-[#26262B] text-[11px] font-semibold text-[#A1A1AA] bg-[#111114]">
                   <th className="py-3 px-6">{bn ? 'আইডি' : 'Transaction ID'}</th>
                   <th className="py-3 px-4">{bn ? 'তারিখ' : 'Date'}</th>
                   <th className="py-3 px-4">{bn ? 'ধরন' : 'Type'}</th>
@@ -219,32 +231,32 @@ export const WalletPage: React.FC<WalletPageProps> = ({
                   <th className="py-3 px-6 text-right">{bn ? 'স্ট্যাটাস' : 'Status'}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F5F9] text-xs">
+              <tbody className="divide-y divide-[#26262B] text-xs">
                 {transactions.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-[#F8FAFC]/80">
-                    <td className="py-3.5 px-6 font-mono text-[#334155] whitespace-nowrap">{tx.id}</td>
-                    <td className="py-3.5 px-4 text-[#64748B] whitespace-nowrap">
+                  <tr key={tx.id} className="hover:bg-[#1E1E22]/70 transition-colors">
+                    <td className="py-3.5 px-6 font-mono text-[#D4D4D8] whitespace-nowrap">{tx.id}</td>
+                    <td className="py-3.5 px-4 text-[#A1A1AA] whitespace-nowrap">
                       {formatDateTime(tx.createdAt, lang)}
                     </td>
-                    <td className="py-3.5 px-4 text-[#0F172A]">
+                    <td className="py-3.5 px-4 text-[#F5F5F5]">
                       <p className="font-semibold capitalize">{tx.type.replace(/_/g, ' ')}</p>
-                      <p className="text-[11px] text-[#64748B] truncate max-w-[260px]">{tx.note}</p>
+                      <p className="text-[11px] text-[#A1A1AA] max-w-[260px] break-words">{tx.note}</p>
                     </td>
                     <td className="py-3.5 px-4 text-right font-mono font-bold tabular-nums whitespace-nowrap">
                       {tx.bdtDelta !== 0 && (
-                        <div className={tx.bdtDelta > 0 ? 'text-[#059669]' : 'text-rose-600'}>
+                        <div className={tx.bdtDelta > 0 ? 'text-[#D4AF37]' : 'text-rose-400'}>
                           {tx.bdtDelta > 0 ? '+' : ''}
                           {formatBdt(tx.bdtDelta)}
                         </div>
                       )}
                       {tx.pointsDelta !== 0 && (
-                        <div className={tx.pointsDelta > 0 ? 'text-[#1D4ED8]' : 'text-[#64748B]'}>
+                        <div className={tx.pointsDelta > 0 ? 'text-[#E8C158]' : 'text-[#A1A1AA]'}>
                           {tx.pointsDelta > 0 ? '+' : ''}
                           {formatPts(tx.pointsDelta)}
                         </div>
                       )}
                     </td>
-                    <td className="py-3.5 px-6 text-right capitalize font-semibold whitespace-nowrap text-[#334155]">
+                    <td className="py-3.5 px-6 text-right capitalize font-semibold whitespace-nowrap text-[#D4D4D8]">
                       {tx.status.replace(/_/g, ' ')}
                     </td>
                   </tr>

@@ -1,13 +1,22 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  CheckCircle2,
+  ArrowRight,
+  AudioLines,
+  Briefcase,
+  ClipboardCheck,
   ClipboardList,
   Clock,
   ExternalLink,
+  FileText,
+  Gift,
+  Image as ImageIcon,
+  Keyboard,
   Loader2,
-  Lock,
   Play,
-  ShieldAlert,
+  PlayCircle,
+  RefreshCw,
+  ShieldCheck,
+  Table2,
   Upload,
   Video,
   X,
@@ -39,6 +48,78 @@ interface TasksPageProps {
 }
 
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+
+const TECHNICAL_TERM_RE =
+  /api[_\s-]?key|secret|s2s|hmac|signature|postback|callback|env|vercel|firestore|postgres|supabase|database|theoremreach_|bitlabs_|missing[_\s-]?var|unconfigured|persisted/i;
+
+function sanitizeUserError(message: string, fallback: string): string {
+  if (!message || TECHNICAL_TERM_RE.test(message)) {
+    return fallback;
+  }
+  return message;
+}
+
+const DARK_STATUS_TONE: Record<string, string> = {
+  pending_review: 'text-amber-400',
+  approved: 'text-emerald-400',
+  rejected: 'text-rose-400',
+  revision_requested: 'text-sky-400',
+};
+
+function getTaskCategoryIcon(category: string): React.ElementType {
+  switch (category) {
+    case 'typing':
+    case 'text_correction':
+      return Keyboard;
+    case 'data_entry':
+    case 'excel_formatting':
+      return Table2;
+    case 'pdf_to_word':
+    case 'document_formatting':
+      return FileText;
+    case 'image_to_text':
+      return ImageIcon;
+    case 'transcription':
+      return AudioLines;
+    case 'verification':
+      return ShieldCheck;
+    case 'surveys':
+      return ClipboardCheck;
+    case 'offers':
+      return Gift;
+    case 'watch_videos':
+      return PlayCircle;
+    default:
+      return Briefcase;
+  }
+}
+
+const PartnerSurveyIcon: React.FC<{ iconUrl?: string; fallbackIcon?: React.ElementType }> = ({
+  iconUrl,
+  fallbackIcon: FallbackIcon = ClipboardCheck,
+}) => {
+  const [failed, setFailed] = useState(false);
+
+  if (!iconUrl || failed) {
+    return (
+      <span className="w-10 h-10 rounded-xl bg-[#D4AF37]/12 text-[#E8C158] flex items-center justify-center shrink-0">
+        <FallbackIcon className="w-5 h-5" strokeWidth={2} />
+      </span>
+    );
+  }
+
+  return (
+    <span className="w-10 h-10 rounded-xl bg-[#1E1E22] border border-[#26262B] flex items-center justify-center shrink-0 overflow-hidden p-1.5">
+      <img
+        src={iconUrl}
+        alt=""
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className="w-full h-full object-contain"
+      />
+    </span>
+  );
+};
 
 export const TasksPage: React.FC<TasksPageProps> = ({
   lang,
@@ -78,11 +159,10 @@ export const TasksPage: React.FC<TasksPageProps> = ({
   const [blStatus, setBlStatus] = useState<BitLabsStatus | null>(null);
   const [blSurveys, setBlSurveys] = useState<BitLabsSurveyItem[]>([]);
   const [blLaunchUrl, setBlLaunchUrl] = useState<string | null>(null);
-  const [blRestriction, setBlRestriction] = useState<string | null>(null);
   const [blLoading, setBlLoading] = useState(false);
-  const [blError, setBlError] = useState('');
   const [blFetchedOnce, setBlFetchedOnce] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Task submission modal
@@ -101,54 +181,59 @@ export const TasksPage: React.FC<TasksPageProps> = ({
   const [videoError, setVideoError] = useState('');
   const timerRef = useRef<number | null>(null);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [microRes, videoRes, partnerRes, liveTrStatus, liveBlStatus] = await Promise.all([
-        api.tasks({ type: 'micro' }),
-        api.tasks({ type: 'video' }),
-        api.partners(),
-        api.theoremReachStatus().catch(() => null),
-        api.bitLabsStatus().catch(() => null),
-      ]);
-      setMicroTasks(microRes.tasks);
-      setAvailableCategories(microRes.availableCategories.filter((c) => c.category !== 'watch_videos'));
-      setMySubmissions(microRes.mySubmissions);
-      setVideoTasks(videoRes.tasks);
-      setPartners(partnerRes.partners);
-      setTrStatus(liveTrStatus);
-      setBlStatus(liveBlStatus);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load tasks.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadAll = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      if (opts?.silent) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      setError(null);
+      try {
+        const [microRes, videoRes, partnerRes, liveTrStatus, liveBlStatus] = await Promise.all([
+          api.tasks({ type: 'micro' }),
+          api.tasks({ type: 'video' }),
+          api.partners(),
+          api.theoremReachStatus().catch(() => null),
+          api.bitLabsStatus().catch(() => null),
+        ]);
+        setMicroTasks(microRes.tasks);
+        setAvailableCategories(microRes.availableCategories.filter((c) => c.category !== 'watch_videos'));
+        setMySubmissions(microRes.mySubmissions);
+        setVideoTasks(videoRes.tasks);
+        setPartners(partnerRes.partners);
+        setTrStatus(liveTrStatus);
+        setBlStatus(liveBlStatus);
+      } catch (err) {
+        const raw = err instanceof Error ? err.message : '';
+        setError(
+          sanitizeUserError(
+            raw,
+            bn ? 'কাজগুলো লোড করা যায়নি। আবার চেষ্টা করুন।' : 'Unable to load tasks right now. Please try again.'
+          )
+        );
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [bn]
+  );
 
   const loadBitLabsSurveys = useCallback(async () => {
     setBlLoading(true);
-    setBlError('');
     setBlFetchedOnce(true);
     try {
       const res = await api.bitLabsSurveys(userId);
       setBlSurveys(Array.isArray(res.surveys) ? res.surveys : []);
       setBlLaunchUrl(res.launchUrl || null);
-      setBlRestriction(res.restrictionReason || null);
-      if (res.error) setBlError(res.error);
-    } catch (err) {
+    } catch {
       setBlSurveys([]);
-      setBlError(
-        err instanceof Error
-          ? err.message
-          : bn
-            ? 'BitLabs সার্ভে লোড করা যায়নি।'
-            : 'Unable to load BitLabs surveys.'
-      );
+      setBlLaunchUrl(null);
     } finally {
       setBlLoading(false);
     }
-  }, [bn, userId]);
+  }, [userId]);
 
   const prepareTheoremReachLaunch = useCallback(
     async (notify = false) => {
@@ -161,18 +246,18 @@ export const TasksPage: React.FC<TasksPageProps> = ({
         if (notify) {
           onToast(
             bn
-              ? 'TheoremReach সার্ভে লিঙ্ক প্রস্তুত হয়েছে। এখন বাটনে চাপ দিয়ে খুলুন।'
-              : 'TheoremReach survey link is ready. Tap the button to open.'
+              ? 'সার্ভে প্রস্তুত হয়েছে। খুলতে Start Task বাটনে চাপুন।'
+              : 'Surveys are ready. Tap Start Task to begin.'
           );
         }
       } catch (err) {
         setTrLaunchUrl(null);
+        const raw = err instanceof Error ? err.message : '';
         setTrLaunchError(
-          err instanceof Error
-            ? err.message
-            : bn
-              ? 'TheoremReach সার্ভে খোলা যায়নি।'
-              : 'Unable to open TheoremReach surveys.'
+          sanitizeUserError(
+            raw,
+            bn ? 'এই মুহূর্তে সার্ভে খোলা যাচ্ছে না।' : 'Surveys are temporarily unavailable.'
+          )
         );
       } finally {
         setTrLaunching(false);
@@ -181,30 +266,52 @@ export const TasksPage: React.FC<TasksPageProps> = ({
     [bn, onToast, userId]
   );
 
+  const isTrConfigured = Boolean(
+    trStatus?.configured || partners.some((p) => p.id === 'theoremreach' && p.status === 'active')
+  );
+  const isBlConfigured = Boolean(
+    blStatus?.configured || partners.some((p) => p.id === 'bitlabs' && p.status === 'active')
+  );
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await loadAll({ silent: true });
+      if (tab === 'partners') {
+        const tasks: Promise<unknown>[] = [];
+        if (isBlConfigured) {
+          tasks.push(loadBitLabsSurveys());
+        }
+        if (isTrConfigured) {
+          tasks.push(prepareTheoremReachLaunch(false));
+        }
+        if (tasks.length > 0) {
+          await Promise.allSettled(tasks);
+        }
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadAll, tab, isBlConfigured, isTrConfigured, loadBitLabsSurveys, prepareTheoremReachLaunch]);
+
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
 
   // Auto-prefetch signed TheoremReach launch link when Surveys & Offers tab is visible and configured
   useEffect(() => {
-    const isTrConfigured = Boolean(
-      trStatus?.configured || partners.some((p) => p.id === 'theoremreach' && p.status === 'active')
-    );
     if (tab !== 'partners' || !isTrConfigured || trLaunching || trLaunchError) return;
     const isFresh = trLaunchUrl && Date.now() - trLaunchFetchedAt < 4 * 60 * 1000;
     if (!isFresh) {
       void prepareTheoremReachLaunch(false);
     }
-  }, [tab, trStatus, partners, trLaunchUrl, trLaunchFetchedAt, trLaunching, trLaunchError, prepareTheoremReachLaunch]);
+  }, [tab, isTrConfigured, trLaunchUrl, trLaunchFetchedAt, trLaunching, trLaunchError, prepareTheoremReachLaunch]);
 
-  // Auto-load live BitLabs surveys once when Surveys & Offers tab is opened and token is configured
+  // Auto-load live BitLabs surveys once when Surveys & Offers tab is opened and configured
   useEffect(() => {
-    const isBlConfigured = Boolean(
-      blStatus?.configured || partners.some((p) => p.id === 'bitlabs' && p.status === 'active')
-    );
     if (tab !== 'partners' || !isBlConfigured || blLoading || blFetchedOnce) return;
     void loadBitLabsSurveys();
-  }, [tab, blStatus, partners, blLoading, blFetchedOnce, loadBitLabsSurveys]);
+  }, [tab, isBlConfigured, blLoading, blFetchedOnce, loadBitLabsSurveys]);
 
   useEffect(() => {
     setTab(initialTab);
@@ -265,9 +372,12 @@ export const TasksPage: React.FC<TasksPageProps> = ({
       setWorkText('');
       setAttachment(null);
       onToast(bn ? 'কাজ পর্যালোচনার জন্য জমা হয়েছে।' : 'Work submitted for review.');
-      await loadAll();
+      await loadAll({ silent: true });
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Submission failed.');
+      const raw = err instanceof Error ? err.message : '';
+      setSubmitError(
+        sanitizeUserError(raw, bn ? 'কাজ জমা দেওয়া যায়নি। আবার চেষ্টা করুন।' : 'Submission failed. Please try again.')
+      );
     } finally {
       setSubmitting(false);
     }
@@ -288,7 +398,10 @@ export const TasksPage: React.FC<TasksPageProps> = ({
         setVideoElapsedSec((prev) => prev + 1);
       }, 1000);
     } catch (err) {
-      setVideoError(err instanceof Error ? err.message : 'Unable to start video session.');
+      const raw = err instanceof Error ? err.message : '';
+      setVideoError(
+        sanitizeUserError(raw, bn ? 'ভিডিও সেশন শুরু করা যায়নি।' : 'Unable to start video right now.')
+      );
     } finally {
       setVideoBusy(false);
     }
@@ -316,9 +429,12 @@ export const TasksPage: React.FC<TasksPageProps> = ({
           : `+${res.rewardedPoints} points added to your balance!`
       );
       closeVideoModal();
-      await loadAll();
+      await loadAll({ silent: true });
     } catch (err) {
-      setVideoError(err instanceof Error ? err.message : 'Unable to verify video completion.');
+      const raw = err instanceof Error ? err.message : '';
+      setVideoError(
+        sanitizeUserError(raw, bn ? 'রিওয়ার্ড সংগ্রহ করা যায়নি। আবার চেষ্টা করুন।' : 'Unable to claim reward right now.')
+      );
     } finally {
       setVideoBusy(false);
     }
@@ -326,59 +442,88 @@ export const TasksPage: React.FC<TasksPageProps> = ({
 
   const videoProgress = Math.min(100, Math.round((videoElapsedSec / Math.max(1, videoRequiredSec)) * 100));
 
+  // Build real, user-facing partner opportunities only (no unconfigured partners or technical diagnostics)
+  const showTheoremReachCard = isTrConfigured && Boolean(trLaunchUrl);
+  const showBitLabsWallCard = isBlConfigured && Boolean(blLaunchUrl);
+  const partnerSurveysLoading =
+    tab === 'partners' &&
+    ((isBlConfigured && blLoading && blSurveys.length === 0 && !blLaunchUrl) ||
+      (isTrConfigured && trLaunching && !trLaunchUrl));
+  const totalLivePartnerItems =
+    (showTheoremReachCard ? 1 : 0) + (showBitLabsWallCard ? 1 : 0) + blSurveys.length;
+
+  const isBusyRefreshing = refreshing || (tab === 'partners' && (blLoading || trLaunching));
+
   return (
     <div className="space-y-6 ek-page-enter">
-      {/* Header & Tabs */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-[#0F172A] tracking-tight">
-            {bn ? 'কাজ ও আয়' : 'Tasks & Earning'}
+      {/* Header & Three Clear Tabs */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#F5F5F5] tracking-tight">
+            {bn ? 'কাজ ও আয়' : 'Tasks'}
           </h1>
-          <p className="text-xs text-[#64748B] mt-0.5">
+          <p className="text-xs sm:text-sm text-[#A1A1AA]">
             {bn
-              ? 'শুধুমাত্র ফান্ডেড ও যাচাইকৃত কাজ এখানে দেখানো হয়।'
-              : 'Only funded, verified tasks and official partner integrations are listed.'}
+              ? 'উপলব্ধ কাজ সম্পন্ন করে সরাসরি পুরস্কার অর্জন করুন।'
+              : 'Complete available tasks to earn verified rewards.'}
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#E2E8F0]/70 self-start">
-          {(
-            [
-              { id: 'micro', en: 'Micro Jobs', bn: 'মাইক্রো জব' },
-              { id: 'partners', en: 'Surveys & Offers', bn: 'সার্ভে ও অফার' },
-              { id: 'videos', en: 'Watch Videos', bn: 'ভিডিও' },
-            ] as const
-          ).map((item) => (
+        <button
+          type="button"
+          onClick={() => void handleRefresh()}
+          disabled={isBusyRefreshing || loading}
+          aria-label={bn ? 'রিফ্রেশ' : 'Refresh'}
+          className="self-start sm:self-auto inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-[#171719] hover:bg-[#1E1E22] border border-[#26262B] hover:border-[#D4AF37]/50 text-xs font-semibold text-[#E4E4E7] hover:text-[#E8C158] transition-colors disabled:opacity-60 whitespace-nowrap shrink-0"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${isBusyRefreshing ? 'animate-spin' : ''}`} />
+          <span>{bn ? 'রিফ্রেশ' : 'Refresh'}</span>
+        </button>
+      </div>
+
+      {/* Gold-Highlighted Segmented Tabs */}
+      <div className="w-full sm:w-auto sm:inline-flex grid grid-cols-3 items-center gap-1 p-1 rounded-2xl bg-[#171719] border border-[#26262B]">
+        {(
+          [
+            { id: 'micro', en: 'Micro Jobs', bn: 'মাইক্রো জব' },
+            { id: 'partners', en: 'Surveys & Offers', bn: 'সার্ভে ও অফার' },
+            { id: 'videos', en: 'Watch Videos', bn: 'ভিডিও দেখুন' },
+          ] as const
+        ).map((item) => {
+          const active = tab === item.id;
+          return (
             <button
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
-                tab === item.id
-                  ? 'bg-white text-[#1D4ED8] shadow-xs'
-                  : 'text-[#475569] hover:text-[#0F172A]'
+              className={`min-h-[42px] px-2.5 sm:px-5 rounded-xl text-[11px] sm:text-xs font-bold whitespace-nowrap truncate transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] ${
+                active
+                  ? 'bg-[#D4AF37] text-[#0B0B0D] shadow-[0_6px_18px_-6px_rgba(212,175,55,0.55)]'
+                  : 'text-[#A1A1AA] hover:text-[#F5F5F5] hover:bg-[#1E1E22]'
               }`}
             >
               {bn ? item.bn : item.en}
             </button>
-          ))}
-        </div>
+          );
+        })}
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-pulse">
-          <div className="h-40 bg-white rounded-3xl border border-[#E2E8F0]" />
-          <div className="h-40 bg-white rounded-3xl border border-[#E2E8F0]" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
+          <div className="h-44 bg-[#171719] rounded-2xl border border-[#26262B]" />
+          <div className="h-44 bg-[#171719] rounded-2xl border border-[#26262B]" />
+          <div className="h-44 bg-[#171719] rounded-2xl border border-[#26262B] hidden lg:block" />
         </div>
       ) : error ? (
-        <div className="bg-white rounded-3xl border border-[#E2E8F0] p-8 text-center space-y-3">
-          <p className="text-sm font-semibold text-rose-700">{error}</p>
+        <div className="bg-[#171719] rounded-3xl border border-[#D4AF37]/20 p-8 sm:p-10 text-center space-y-4">
+          <p className="text-sm font-semibold text-rose-400">{error}</p>
           <button
             type="button"
-            onClick={loadAll}
-            className="px-5 py-2.5 rounded-xl bg-[#1D4ED8] text-white text-sm font-semibold"
+            onClick={() => void handleRefresh()}
+            className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] text-xs font-bold transition-colors"
           >
-            {bn ? 'আবার চেষ্টা করুন' : 'Retry'}
+            <RefreshCw className="w-4 h-4" />
+            <span>{bn ? 'আবার চেষ্টা করুন' : 'Refresh'}</span>
           </button>
         </div>
       ) : (
@@ -391,10 +536,10 @@ export const TasksPage: React.FC<TasksPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setCategoryFilter('all')}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
                       categoryFilter === 'all'
-                        ? 'bg-[#1D4ED8] text-white'
-                        : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A]'
+                        ? 'bg-[#D4AF37]/20 border border-[#D4AF37]/60 text-[#E8C158]'
+                        : 'bg-[#171719] border border-[#26262B] text-[#A1A1AA] hover:text-[#F5F5F5] hover:border-[#3F3F46]'
                     }`}
                   >
                     {bn ? 'সব বিভাগ' : 'All'}
@@ -404,10 +549,10 @@ export const TasksPage: React.FC<TasksPageProps> = ({
                       key={c.category}
                       type="button"
                       onClick={() => setCategoryFilter(c.category)}
-                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                      className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
                         categoryFilter === c.category
-                          ? 'bg-[#1D4ED8] text-white'
-                          : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A]'
+                          ? 'bg-[#D4AF37]/20 border border-[#D4AF37]/60 text-[#E8C158]'
+                          : 'bg-[#171719] border border-[#26262B] text-[#A1A1AA] hover:text-[#F5F5F5] hover:border-[#3F3F46]'
                       }`}
                     >
                       {categoryLabel(c.category, lang)} ({c.count})
@@ -417,68 +562,96 @@ export const TasksPage: React.FC<TasksPageProps> = ({
               )}
 
               {filteredMicroTasks.length === 0 ? (
-                <div className="bg-white rounded-3xl border border-[#E2E8F0] p-10 text-center space-y-2.5">
-                  <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center mx-auto">
+                <div className="bg-[#171719] rounded-3xl border border-[#D4AF37]/20 p-8 sm:p-12 text-center space-y-4">
+                  <div className="w-12 h-12 rounded-2xl bg-[#D4AF37]/12 text-[#E8C158] flex items-center justify-center mx-auto">
                     <ClipboardList className="w-5 h-5" />
                   </div>
-                  <h2 className="text-base font-bold text-[#0F172A]">
-                    {bn ? 'কোনো মাইক্রো জব উপলব্ধ নেই' : 'No micro-jobs published right now'}
-                  </h2>
-                  <p className="text-xs text-[#64748B] max-w-md mx-auto leading-relaxed">
-                    {bn
-                      ? 'টাইপিং, ইমেজ টু টেক্সট, পিডিএফ টু ওয়ার্ড, ডেটা এন্ট্রি, ট্রান্সক্রিপশন ও যাচাইকরণের ফান্ডেড কাজ অ্যাডমিন প্রকাশ করলে এখানে দেখা যাবে।'
-                      : 'Image to Text, PDF to Word, Data Entry, Excel formatting, Audio Transcription, and document tasks appear here only when funded and published by admin.'}
-                  </p>
+                  <div className="space-y-1.5">
+                    <h2 className="text-base font-bold text-[#F5F5F5]">
+                      {bn ? 'এই মুহূর্তে কোনো মাইক্রো জব নেই' : 'No micro jobs available right now'}
+                    </h2>
+                    <p className="text-xs text-[#A1A1AA] max-w-sm mx-auto leading-relaxed">
+                      {bn
+                        ? 'নতুন কাজ যুক্ত হলে এখানে দেখা যাবে। পুনরায় যাচাই করতে রিফ্রেশ করুন।'
+                        : 'New tasks will appear here as soon as they are available.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleRefresh()}
+                    disabled={refreshing}
+                    className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] active:scale-[0.98] text-[#0B0B0D] text-xs font-bold transition-all disabled:opacity-60"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+                    <span>{bn ? 'রিফ্রেশ করুন' : 'Refresh'}</span>
+                  </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {filteredMicroTasks.map((task) => {
                     const sub = task.userSubmission;
                     const subMeta = sub ? SUBMISSION_STATUS_LABEL[sub.status] : null;
+                    const subTone = sub ? DARK_STATUS_TONE[sub.status] || 'text-[#A1A1AA]' : '';
                     const canSubmit = !sub || sub.status === 'revision_requested';
+                    const Icon = getTaskCategoryIcon(task.category);
+                    const remaining = task.remainingQuantity ?? Math.max(0, task.quantity - task.completedCount);
+
                     return (
                       <article
                         key={task.id}
-                        className="bg-white rounded-3xl border border-[#E2E8F0] p-6 flex flex-col justify-between gap-4"
+                        className="group rounded-2xl bg-[#171719] border border-[#D4AF37]/20 hover:border-[#D4AF37]/50 p-5 flex flex-col justify-between gap-4 transition-all duration-150"
                       >
-                        <div className="space-y-2.5">
-                          <div className="flex items-center justify-between gap-2 text-xs text-[#64748B]">
-                            <span>{categoryLabel(task.category, lang)}</span>
-                            <span className="font-mono font-bold text-[#059669] tabular-nums">
-                              +{formatPts(task.rewardPoints)}
+                        <div className="space-y-3">
+                          <div className="flex items-start gap-3">
+                            <span className="w-10 h-10 rounded-xl bg-[#D4AF37]/12 text-[#E8C158] flex items-center justify-center shrink-0">
+                              <Icon className="w-5 h-5" strokeWidth={2} />
                             </span>
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <h3 className="text-sm sm:text-[15px] font-bold text-[#F5F5F5] leading-snug line-clamp-2 group-hover:text-[#F3D174] transition-colors">
+                                {bn ? task.titleBn || task.title : task.title}
+                              </h3>
+                              <p className="text-xs text-[#A1A1AA] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums">
+                                <span>{categoryLabel(task.category, lang)}</span>
+                                {task.estimatedMinutes > 0 && (
+                                  <>
+                                    <span aria-hidden="true" className="text-[#3F3F46]">·</span>
+                                    <span className="inline-flex items-center gap-1">
+                                      <Clock className="w-3 h-3" />
+                                      {task.estimatedMinutes} min
+                                    </span>
+                                  </>
+                                )}
+                                <span aria-hidden="true" className="text-[#3F3F46]">·</span>
+                                <span>
+                                  {remaining} {bn ? 'টি বাকি' : 'left'}
+                                </span>
+                              </p>
+                            </div>
                           </div>
-                          <h3 className="text-base font-bold text-[#0F172A]">
-                            {bn ? task.titleBn || task.title : task.title}
-                          </h3>
-                          <p className="text-xs text-[#475569] leading-relaxed whitespace-pre-line line-clamp-3">
-                            {bn ? task.instructionsBn || task.instructions : task.instructions}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#64748B] pt-1">
-                            <span>
-                              <Clock className="w-3 h-3 inline mr-1 -mt-0.5" />
-                              {task.estimatedMinutes} min
-                            </span>
-                            <span>
-                              · {task.remainingQuantity ?? Math.max(0, task.quantity - task.completedCount)}{' '}
-                              {bn ? 'টি বাকি' : 'left'}
-                            </span>
-                            {task.deadline && (
-                              <span>· {bn ? 'শেষ' : 'Due'} {task.deadline}</span>
-                            )}
-                          </div>
+
+                          {(subMeta || task.deadline) && (
+                            <p className="text-xs flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[#A1A1AA]">
+                              {subMeta && (
+                                <span className={`font-semibold ${subTone}`}>
+                                  {bn ? subMeta.bn : subMeta.en}
+                                </span>
+                              )}
+                              {subMeta && task.deadline && (
+                                <span aria-hidden="true" className="text-[#3F3F46]">·</span>
+                              )}
+                              {task.deadline && (
+                                <span>
+                                  {bn ? 'শেষ' : 'Due'} {task.deadline}
+                                </span>
+                              )}
+                            </p>
+                          )}
                         </div>
 
-                        <div className="pt-3 border-t border-[#F1F5F9] flex items-center justify-between gap-3">
-                          {subMeta ? (
-                            <span className={`text-xs font-semibold ${subMeta.tone}`}>
-                              {bn ? subMeta.bn : subMeta.en}
-                            </span>
-                          ) : (
-                            <span className="text-xs text-[#64748B]">
-                              {bn ? 'জমা দেওয়া হয়নি' : 'Not started'}
-                            </span>
-                          )}
+                        <div className="pt-3 border-t border-[#26262B] flex items-center justify-between gap-3">
+                          <span className="font-mono font-bold text-sm text-[#E8C158] tabular-nums whitespace-nowrap">
+                            +{formatPts(task.rewardPoints)}
+                          </span>
                           <button
                             type="button"
                             disabled={!canSubmit}
@@ -488,19 +661,22 @@ export const TasksPage: React.FC<TasksPageProps> = ({
                               setAttachment(null);
                               setSubmitError('');
                             }}
-                            className="px-4 h-10 rounded-xl bg-[#1D4ED8] text-white text-xs font-semibold hover:bg-[#1E40AF] disabled:bg-[#E2E8F0] disabled:text-[#64748B] transition-colors"
+                            className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] active:scale-[0.98] text-[#0B0B0D] text-xs font-bold whitespace-nowrap shrink-0 transition-all disabled:bg-[#26262B] disabled:text-[#71717A] disabled:cursor-not-allowed"
                           >
-                            {sub?.status === 'revision_requested'
-                              ? bn
-                                ? 'পুনরায় জমা দিন'
-                                : 'Resubmit'
-                              : sub
+                            <span>
+                              {sub?.status === 'revision_requested'
                                 ? bn
-                                  ? 'জমা হয়েছে'
-                                  : 'Submitted'
-                                : bn
-                                  ? 'কাজ শুরু করুন'
-                                  : 'Start Task'}
+                                  ? 'পুনরায় জমা দিন'
+                                  : 'Resubmit'
+                                : sub
+                                  ? bn
+                                    ? 'জমা হয়েছে'
+                                    : 'Submitted'
+                                  : bn
+                                    ? 'কাজ শুরু করুন'
+                                    : 'Start Task'}
+                            </span>
+                            {canSubmit && <ArrowRight className="w-3.5 h-3.5" />}
                           </button>
                         </div>
                       </article>
@@ -511,20 +687,24 @@ export const TasksPage: React.FC<TasksPageProps> = ({
 
               {/* My Submissions History */}
               {mySubmissions.length > 0 && (
-                <section className="bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-4">
-                  <h2 className="text-base font-bold text-[#0F172A]">
+                <section className="bg-[#171719] rounded-3xl border border-[#26262B] p-5 sm:p-6 space-y-4">
+                  <h2 className="text-base font-bold text-[#F5F5F5]">
                     {bn ? 'আমার জমা দেওয়া কাজ' : 'My Submissions'}
                   </h2>
-                  <div className="divide-y divide-[#F1F5F9]">
+                  <div className="divide-y divide-[#26262B]">
                     {mySubmissions.map((s) => {
                       const meta = SUBMISSION_STATUS_LABEL[s.status] || SUBMISSION_STATUS_LABEL.pending_review;
+                      const tone = DARK_STATUS_TONE[s.status] || 'text-[#A1A1AA]';
                       return (
-                        <div key={s.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div
+                          key={s.id}
+                          className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        >
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-[#0F172A] truncate">
+                            <p className="text-sm font-semibold text-[#F5F5F5] truncate">
                               {bn ? s.taskTitleBn || s.taskTitle : s.taskTitle}
                             </p>
-                            <p className="text-[11px] text-[#64748B]">
+                            <p className="text-[11px] text-[#A1A1AA]">
                               {formatDateTime(s.updatedAt, lang)}
                               {s.attachmentName ? ` · ${s.attachmentName}` : ''}
                               {s.reviewNote ? ` · ${s.reviewNote}` : ''}
@@ -532,11 +712,11 @@ export const TasksPage: React.FC<TasksPageProps> = ({
                           </div>
                           <div className="flex items-center gap-3 shrink-0">
                             {s.rewardedPoints > 0 && (
-                              <span className="font-mono text-xs font-bold text-[#059669]">
+                              <span className="font-mono text-xs font-bold text-[#E8C158] tabular-nums">
                                 +{formatPts(s.rewardedPoints)}
                               </span>
                             )}
-                            <span className={`text-xs font-semibold ${meta.tone}`}>
+                            <span className={`text-xs font-semibold ${tone}`}>
                               {bn ? meta.bn : meta.en}
                             </span>
                           </div>
@@ -549,350 +729,151 @@ export const TasksPage: React.FC<TasksPageProps> = ({
             </div>
           )}
 
-          {/* SURVEYS & OFFERWALLS TAB (8 Official Partners) */}
+          {/* SURVEYS & OFFERS TAB (Live approved partner tasks only) */}
           {tab === 'partners' && (
             <div className="space-y-4">
-              <div className="rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] px-4 py-3.5 flex items-start gap-3">
-                <ShieldAlert className="w-4.5 h-4.5 text-[#1D4ED8] shrink-0 mt-0.5" />
-                <p className="text-xs text-[#1E3A8A] leading-relaxed">
-                  {bn
-                    ? 'শুধুমাত্র অনুমোদিত অফিসিয়াল পার্টনার এবং সার্ভার-সাইড পোস্টব্যাক ভেরিফিকেশনের মাধ্যমে পয়েন্ট দেওয়া হয়। কোনো ভুয়া সার্ভে বা অনুমানকৃত আয় এখানে দেখানো হয় না।'
-                    : 'Points are credited exclusively through approved official partners and verified server-side postbacks with signature checks and deduplication. Unconfigured partners remain disabled.'}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {[...partners]
-                  .sort((a, b) => {
-                    const rank = (id: string) => (id === 'theoremreach' ? 0 : id === 'bitlabs' ? 1 : 2);
-                    return rank(a.id) - rank(b.id);
-                  })
-                  .map((partner) => {
-                  const isTheoremReach = partner.id === 'theoremreach';
-                  const isBitLabs = partner.id === 'bitlabs';
-                  const isLive = isTheoremReach
-                    ? Boolean(trStatus?.configured || partner.status === 'active')
-                    : isBitLabs
-                      ? Boolean(blStatus?.configured || partner.status === 'active')
-                      : partner.status === 'active';
-                  const callbackReady = isTheoremReach
-                    ? Boolean(trStatus?.callbackSecretConfigured ?? partner.callbackSecretConfigured)
-                    : isBitLabs
-                      ? Boolean(blStatus?.callbackSecretConfigured ?? partner.callbackSecretConfigured)
-                      : isLive;
-                  const postbackHint =
-                    isTheoremReach && trStatus?.postbackUrlHint
-                      ? trStatus.postbackUrlHint
-                      : isBitLabs && blStatus?.postbackUrlHint
-                        ? blStatus.postbackUrlHint
-                        : partner.postbackUrlHint || `/api/postbacks/${partner.id}`;
-                  const missingList =
-                    isTheoremReach && trStatus?.missingVars
-                      ? trStatus.missingVars
-                      : isBitLabs && blStatus?.missingVars
-                        ? blStatus.missingVars
-                        : partner.missingVars || partner.requiredEnvVars;
-
-                  return (
+              {partnerSurveysLoading ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
+                  <div className="h-40 bg-[#171719] rounded-2xl border border-[#26262B]" />
+                  <div className="h-40 bg-[#171719] rounded-2xl border border-[#26262B]" />
+                  <div className="h-40 bg-[#171719] rounded-2xl border border-[#26262B] hidden lg:block" />
+                </div>
+              ) : totalLivePartnerItems === 0 ? (
+                <div className="bg-[#171719] rounded-3xl border border-[#D4AF37]/20 p-8 sm:p-12 text-center space-y-4">
+                  <div className="w-12 h-12 rounded-2xl bg-[#D4AF37]/12 text-[#E8C158] flex items-center justify-center mx-auto">
+                    <ClipboardCheck className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h2 className="text-base font-bold text-[#F5F5F5]">
+                      {bn ? 'এই মুহূর্তে কোনো সার্ভে বা অফার নেই' : 'No surveys or offers available right now'}
+                    </h2>
+                    <p className="text-xs text-[#A1A1AA] max-w-sm mx-auto leading-relaxed">
+                      {bn
+                        ? 'নতুন সার্ভে বা অফার চালু হলে এখানে দেখানো হবে। কিছুক্ষণ পর আবার রিফ্রেশ করুন।'
+                        : 'Approved partner surveys and offers will appear here when available. Check back shortly.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleRefresh()}
+                    disabled={isBusyRefreshing}
+                    className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] active:scale-[0.98] text-[#0B0B0D] text-xs font-bold transition-all disabled:opacity-60"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isBusyRefreshing ? 'animate-spin' : ''}`} />
+                    <span>{bn ? 'রিফ্রেশ করুন' : 'Refresh'}</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {/* Individual live BitLabs surveys */}
+                  {blSurveys.map((survey) => (
                     <article
-                      key={partner.id}
-                      className="bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-3"
+                      key={`bl-${survey.id}`}
+                      className="group rounded-2xl bg-[#171719] border border-[#D4AF37]/20 hover:border-[#D4AF37]/50 p-5 flex flex-col justify-between gap-4 transition-all duration-150"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <h3 className="text-base font-bold text-[#0F172A]">{partner.name}</h3>
-                          <p className="text-xs text-[#64748B] capitalize mt-0.5">
-                            {partner.type} · {partner.supportedCountries.join(', ')}
+                      <div className="flex items-start gap-3">
+                        <PartnerSurveyIcon iconUrl={survey.categoryIconUrl} fallbackIcon={ClipboardCheck} />
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <h3 className="text-sm sm:text-[15px] font-bold text-[#F5F5F5] leading-snug line-clamp-2 group-hover:text-[#F3D174] transition-colors">
+                            {survey.categoryName || (bn ? 'সার্ভে' : 'Survey')}
+                          </h3>
+                          <p className="text-xs text-[#A1A1AA] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums">
+                            <span>BitLabs</span>
+                            {survey.loi > 0 && (
+                              <>
+                                <span aria-hidden="true" className="text-[#3F3F46]">·</span>
+                                <span className="inline-flex items-center gap-1">
+                                  <Clock className="w-3 h-3" />
+                                  {survey.loi} min
+                                </span>
+                              </>
+                            )}
                           </p>
                         </div>
-                        <span
-                          className={`inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap ${
-                            isLive ? 'text-[#059669]' : 'text-[#64748B]'
-                          }`}
-                        >
-                          {isLive ? (
-                            <>
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              {bn ? 'সক্রিয়' : 'Active'}
-                            </>
-                          ) : (
-                            <>
-                              <Lock className="w-3.5 h-3.5" />
-                              {bn ? 'সেটআপ প্রয়োজন' : 'Setup required'}
-                            </>
-                          )}
-                        </span>
                       </div>
 
-                      <p className="text-xs text-[#475569] leading-relaxed">{partner.notes}</p>
-
-                      {isTheoremReach ? (
-                        <div className="space-y-3">
-                          {isLive ? (
-                            <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3.5 space-y-2.5">
-                              <p className="text-xs font-semibold text-[#065F46]">
-                                {bn
-                                  ? 'THEOREMREACH_API_KEY সার্ভারে পাওয়া গেছে। সার্ভে খুলতে নিচের বাটনে চাপুন।'
-                                  : 'TheoremReach API key is configured on the server. Tap below to open surveys.'}
-                              </p>
-                              {trLaunchUrl ? (
-                                <a
-                                  href={trLaunchUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="w-full h-11 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors"
-                                >
-                                  <ExternalLink className="w-4 h-4" />
-                                  <span>{bn ? 'TheoremReach সার্ভে খুলুন' : 'Open TheoremReach Surveys'}</span>
-                                </a>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={trLaunching}
-                                  onClick={() => void prepareTheoremReachLaunch(true)}
-                                  className="w-full h-11 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 transition-colors"
-                                >
-                                  {trLaunching ? (
-                                    <>
-                                      <Loader2 className="w-4 h-4 animate-spin" />
-                                      <span>{bn ? 'সার্ভে প্রস্তুত হচ্ছে...' : 'Preparing survey...'}</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <ExternalLink className="w-4 h-4" />
-                                      <span>{bn ? 'TheoremReach সার্ভে খুলুন' : 'Open TheoremReach Surveys'}</span>
-                                    </>
-                                  )}
-                                </button>
-                              )}
-                              {trLaunchUrl && (
-                                <button
-                                  type="button"
-                                  disabled={trLaunching}
-                                  onClick={() => void prepareTheoremReachLaunch(true)}
-                                  className="w-full h-9 rounded-lg border border-[#A7F3D0] bg-white hover:bg-[#F0FDF4] text-[#065F46] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 transition-colors"
-                                >
-                                  {trLaunching && <Loader2 className="w-3 h-3 animate-spin" />}
-                                  <span>{bn ? 'নতুন সার্ভে লিঙ্ক রিফ্রেশ করুন' : 'Refresh Survey Link'}</span>
-                                </button>
-                              )}
-                              {trLaunchError && (
-                                <p className="text-xs font-semibold text-rose-700">{trLaunchError}</p>
-                              )}
-                            </div>
-                          ) : (
-                            <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-1.5 text-[11px] text-[#475569]">
-                              <p className="font-semibold text-[#334155]">
-                                {bn ? 'প্রয়োজনীয় সার্ভার কনফিগারেশন:' : 'Required server configuration:'}
-                              </p>
-                              <p className="font-mono break-all text-[#1D4ED8]">
-                                {missingList.join(' · ')}
-                              </p>
-                              <button
-                                type="button"
-                                onClick={() => void prepareTheoremReachLaunch(true)}
-                                disabled={trLaunching}
-                                className="mt-1 px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-white hover:border-[#1D4ED8] text-[#0F172A] text-[11px] font-semibold inline-flex items-center gap-1.5"
-                              >
-                                {trLaunching ? (
-                                  <Loader2 className="w-3 h-3 animate-spin" />
-                                ) : (
-                                  <ExternalLink className="w-3 h-3" />
-                                )}
-                                <span>{bn ? 'সার্ভার স্ট্যাটাস যাচাই ও চালু করুন' : 'Check & Launch'}</span>
-                              </button>
-                              {trLaunchError && (
-                                <p className="text-[11px] font-semibold text-rose-600 pt-1">{trLaunchError}</p>
-                              )}
-                            </div>
-                          )}
-
-                          <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-1 text-[11px] text-[#475569]">
-                            <p>
-                              <span className="font-semibold text-[#0F172A]">Callback URL:</span>{' '}
-                              <span className="font-mono break-all">{postbackHint}</span>
-                            </p>
-                            {!callbackReady && (
-                              <p className="text-[#92400E] font-medium">
-                                {bn
-                                  ? 'নোট: স্বয়ংক্রিয় পয়েন্ট যাচাইয়ের জন্য সার্ভারে THEOREMREACH_SECRET_KEY সেট করতে হবে।'
-                                  : 'Note: Set THEOREMREACH_SECRET_KEY on the server to verify callbacks and credit points automatically.'}
-                              </p>
-                            )}
-                            {trStatus && trStatus.persistedStorage === false && (
-                              <p className="text-[#92400E] font-medium">
-                                {bn
-                                  ? 'নোট: Vercel serverless-এ স্থায়ীভাবে পয়েন্ট যোগ করতে শেয়ার্ড ডাটাবেস (যেমন Firestore/PostgreSQL) সংযুক্ত করতে হবে।'
-                                  : 'Note: Connect a shared server database (e.g. Firestore/PostgreSQL) on Vercel so S2S callbacks can permanently credit wallets.'}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      ) : isBitLabs ? (
-                        <div className="space-y-3">
-                          {isLive ? (
-                            <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3.5 space-y-2.5">
-                              <div className="flex items-center justify-between gap-2">
-                                <p className="text-xs font-semibold text-[#065F46]">
-                                  {blLoading
-                                    ? bn
-                                      ? 'BitLabs সার্ভে লোড হচ্ছে...'
-                                      : 'Loading live BitLabs surveys...'
-                                    : blSurveys.length > 0
-                                      ? bn
-                                        ? `${blSurveys.length}টি লাইভ সার্ভে পাওয়া গেছে`
-                                        : `${blSurveys.length} live surveys available`
-                                      : bn
-                                        ? 'BitLabs সংযুক্ত'
-                                        : 'BitLabs connected'}
-                                </p>
-                                <button
-                                  type="button"
-                                  disabled={blLoading}
-                                  onClick={() => void loadBitLabsSurveys()}
-                                  className="px-2.5 py-1 rounded-lg border border-[#A7F3D0] bg-white hover:bg-[#F0FDF4] text-[#065F46] text-[11px] font-semibold inline-flex items-center gap-1 disabled:opacity-60"
-                                >
-                                  {blLoading && <Loader2 className="w-3 h-3 animate-spin" />}
-                                  <span>{bn ? 'রিফ্রেশ' : 'Refresh'}</span>
-                                </button>
-                              </div>
-
-                              {blLaunchUrl && (
-                                <a
-                                  href={blLaunchUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="w-full h-11 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors"
-                                >
-                                  <ExternalLink className="w-4 h-4" />
-                                  <span>{bn ? 'BitLabs সার্ভে ওয়াল খুলুন' : 'Open BitLabs Survey Wall'}</span>
-                                </a>
-                              )}
-
-                              {blError && (
-                                <p className="text-xs font-semibold text-rose-700">{blError}</p>
-                              )}
-
-                              {!blLoading && !blError && blSurveys.length === 0 && (
-                                <p className="text-[11px] text-[#065F46]/85 leading-relaxed">
-                                  {blRestriction
-                                    ? bn
-                                      ? `বর্তমানে সার্ভে সীমাবদ্ধ (${blRestriction})।`
-                                      : `No surveys right now (${blRestriction}).`
-                                    : bn
-                                      ? 'এই মুহূর্তে আপনার প্রোফাইল বা লোকেশনে কোনো BitLabs সার্ভে নেই। কিছুক্ষণ পর আবার চেষ্টা করুন।'
-                                      : 'No BitLabs surveys are available for your profile/region right now. Please check back later.'}
-                                </p>
-                              )}
-
-                              {blSurveys.length > 0 && (
-                                <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
-                                  {blSurveys.map((survey) => (
-                                    <a
-                                      key={survey.id}
-                                      href={survey.clickUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-white border border-[#A7F3D0]/80 hover:border-[#059669] transition-colors"
-                                    >
-                                      <div className="flex items-center gap-2.5 min-w-0">
-                                        {survey.categoryIconUrl ? (
-                                          <img
-                                            src={survey.categoryIconUrl}
-                                            alt=""
-                                            className="w-6 h-6 shrink-0"
-                                            referrerPolicy="no-referrer"
-                                          />
-                                        ) : null}
-                                        <div className="min-w-0">
-                                          <p className="text-xs font-bold text-[#0F172A] truncate">
-                                            {survey.categoryName}
-                                          </p>
-                                          <p className="text-[11px] text-[#64748B]">
-                                            {survey.loi > 0 ? `${survey.loi} min` : 'Survey'}
-                                            {survey.cpi ? ` · $${survey.cpi}` : ''}
-                                          </p>
-                                        </div>
-                                      </div>
-                                      <span className="font-mono font-bold text-xs text-[#059669] whitespace-nowrap shrink-0">
-                                        +{survey.value}
-                                      </span>
-                                    </a>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-1.5 text-[11px] text-[#475569]">
-                              <p className="font-semibold text-[#334155]">
-                                {bn ? 'প্রয়োজনীয় সার্ভার কনফিগারেশন:' : 'Required server configuration:'}
-                              </p>
-                              <p className="font-mono break-all text-[#1D4ED8]">
-                                {missingList.join(' · ')}
-                              </p>
-                              <button
-                                type="button"
-                                onClick={() => void loadBitLabsSurveys()}
-                                disabled={blLoading}
-                                className="mt-1 px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-white hover:border-[#1D4ED8] text-[#0F172A] text-[11px] font-semibold inline-flex items-center gap-1.5"
-                              >
-                                {blLoading ? (
-                                  <Loader2 className="w-3 h-3 animate-spin" />
-                                ) : (
-                                  <ExternalLink className="w-3 h-3" />
-                                )}
-                                <span>{bn ? 'সার্ভার স্ট্যাটাস যাচাই করুন' : 'Check Live Surveys'}</span>
-                              </button>
-                              {blError && (
-                                <p className="text-[11px] font-semibold text-rose-600 pt-1">{blError}</p>
-                              )}
-                            </div>
-                          )}
-
-                          <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-1 text-[11px] text-[#475569]">
-                            <p>
-                              <span className="font-semibold text-[#0F172A]">Callback URL:</span>{' '}
-                              <span className="font-mono break-all">{postbackHint}</span>
-                            </p>
-                            {!callbackReady && (
-                              <p className="text-[#92400E] font-medium">
-                                {bn
-                                  ? 'নোট: কলব্যাক যাচাইয়ের জন্য BITLABS_S2S_KEY / BITLABS_SECRET_KEY সেট করুন।'
-                                  : 'Note: Set BITLABS_S2S_KEY / BITLABS_SECRET_KEY on Vercel to verify S2S callbacks.'}
-                              </p>
-                            )}
-                            {blStatus && blStatus.persistedStorage === false && (
-                              <p className="text-[#92400E] font-medium">
-                                {bn
-                                  ? 'নোট: Vercel serverless-এ স্থায়ীভাবে পয়েন্ট যোগ করতে শেয়ার্ড ডাটাবেস সংযুক্ত করতে হবে।'
-                                  : 'Note: Connect a shared server database (Firestore/PostgreSQL) on Vercel to persist wallet credits.'}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      ) : !isLive ? (
-                        <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-1 text-[11px] text-[#475569]">
-                          <p className="font-semibold text-[#334155]">
-                            {bn ? 'প্রয়োজনীয় সার্ভার কনফিগারেশন:' : 'Required server configuration:'}
-                          </p>
-                          <p className="font-mono break-all text-[#1D4ED8]">
-                            {partner.requiredEnvVars.join(' · ')}
-                          </p>
-                          <p className="text-[#64748B]">
-                            Postback: <span className="font-mono">/api/postbacks/{partner.id}</span>
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="rounded-xl bg-[#ECFDF5] p-3 text-xs text-[#065F46]">
-                          {bn
-                            ? 'পার্টনার সংযুক্ত হয়েছে। এই মুহূর্তে লাইভ সার্ভে ফিড সিঙ্ক হলে এখানে দেখা যাবে।'
-                            : 'Partner configured. Available surveys will appear once returned by the live partner feed.'}
-                        </div>
-                      )}
+                      <div className="pt-3 border-t border-[#26262B] flex items-center justify-between gap-3">
+                        <span className="font-mono font-bold text-sm text-[#E8C158] tabular-nums whitespace-nowrap">
+                          +{survey.value}
+                        </span>
+                        <a
+                          href={survey.clickUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] active:scale-[0.98] text-[#0B0B0D] text-xs font-bold whitespace-nowrap shrink-0 transition-all"
+                        >
+                          <span>{bn ? 'কাজ শুরু করুন' : 'Start Task'}</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
                     </article>
-                  );
-                })}
-              </div>
+                  ))}
+
+                  {/* Live TheoremReach survey wall */}
+                  {showTheoremReachCard && trLaunchUrl && (
+                    <article className="group rounded-2xl bg-[#171719] border border-[#D4AF37]/25 hover:border-[#D4AF37]/55 p-5 flex flex-col justify-between gap-4 transition-all duration-150">
+                      <div className="flex items-start gap-3">
+                        <PartnerSurveyIcon fallbackIcon={ClipboardList} />
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <h3 className="text-sm sm:text-[15px] font-bold text-[#F5F5F5] leading-snug group-hover:text-[#F3D174] transition-colors">
+                            {bn ? 'TheoremReach সার্ভে' : 'TheoremReach Surveys'}
+                          </h3>
+                          <p className="text-xs text-[#A1A1AA]">
+                            {bn ? 'সার্ভে' : 'Surveys'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-[#26262B] flex items-center justify-between gap-3">
+                        <span className="text-xs font-semibold text-[#E8C158] whitespace-nowrap">
+                          {bn ? 'সার্ভে অনুযায়ী পুরস্কার' : 'Varies per survey'}
+                        </span>
+                        <a
+                          href={trLaunchUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] active:scale-[0.98] text-[#0B0B0D] text-xs font-bold whitespace-nowrap shrink-0 transition-all"
+                        >
+                          <span>{bn ? 'কাজ শুরু করুন' : 'Start Task'}</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    </article>
+                  )}
+
+                  {/* Live BitLabs full survey wall */}
+                  {showBitLabsWallCard && blLaunchUrl && (
+                    <article className="group rounded-2xl bg-[#171719] border border-[#D4AF37]/25 hover:border-[#D4AF37]/55 p-5 flex flex-col justify-between gap-4 transition-all duration-150">
+                      <div className="flex items-start gap-3">
+                        <PartnerSurveyIcon fallbackIcon={Gift} />
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <h3 className="text-sm sm:text-[15px] font-bold text-[#F5F5F5] leading-snug group-hover:text-[#F3D174] transition-colors">
+                            {bn ? 'BitLabs সার্ভে ও অফার' : 'BitLabs Surveys & Offers'}
+                          </h3>
+                          <p className="text-xs text-[#A1A1AA]">
+                            {bn ? 'সার্ভে ও অফার' : 'Surveys & Offers'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-[#26262B] flex items-center justify-between gap-3">
+                        <span className="text-xs font-semibold text-[#E8C158] whitespace-nowrap">
+                          {bn ? 'অফার অনুযায়ী পুরস্কার' : 'Varies per offer'}
+                        </span>
+                        <a
+                          href={blLaunchUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] active:scale-[0.98] text-[#0B0B0D] text-xs font-bold whitespace-nowrap shrink-0 transition-all"
+                        >
+                          <span>{bn ? 'কাজ শুরু করুন' : 'Start Task'}</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    </article>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -900,73 +881,112 @@ export const TasksPage: React.FC<TasksPageProps> = ({
           {tab === 'videos' && (
             <div className="space-y-4">
               {videoTasks.length === 0 ? (
-                <div className="bg-white rounded-3xl border border-[#E2E8F0] p-10 text-center space-y-2.5">
-                  <div className="w-12 h-12 rounded-2xl bg-[#ECFDF5] text-[#059669] flex items-center justify-center mx-auto">
+                <div className="bg-[#171719] rounded-3xl border border-[#D4AF37]/20 p-8 sm:p-12 text-center space-y-4">
+                  <div className="w-12 h-12 rounded-2xl bg-[#D4AF37]/12 text-[#E8C158] flex items-center justify-center mx-auto">
                     <Video className="w-5 h-5" />
                   </div>
-                  <h2 className="text-base font-bold text-[#0F172A]">
-                    {bn ? 'বর্তমানে কোনো স্পনসরড ভিডিও নেই' : 'No sponsored videos available right now'}
-                  </h2>
-                  <p className="text-xs text-[#64748B] max-w-md mx-auto leading-relaxed">
-                    {bn
-                      ? 'সাধারণ YouTube ভিউ বা অননুমোদিত বিজ্ঞাপনে পয়েন্ট দেওয়া হয় না। অনুমোদিত ও ফান্ডেড স্পনসরড ভিডিও চালু হলে এখানে দেখা যাবে।'
-                      : 'Ordinary YouTube views and unauthorized ad interactions are never rewarded. Approved sponsored and rewarded-video campaigns appear here when active.'}
-                  </p>
+                  <div className="space-y-1.5">
+                    <h2 className="text-base font-bold text-[#F5F5F5]">
+                      {bn ? 'বর্তমানে কোনো ভিডিও উপলব্ধ নেই' : 'No videos available right now'}
+                    </h2>
+                    <p className="text-xs text-[#A1A1AA] max-w-sm mx-auto leading-relaxed">
+                      {bn
+                        ? 'নতুন ভিডিও চালু হলে এখানে দেখা যাবে। পুনরায় যাচাই করতে রিফ্রেশ করুন।'
+                        : 'Approved video tasks will appear here as soon as they are available.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleRefresh()}
+                    disabled={refreshing}
+                    className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] active:scale-[0.98] text-[#0B0B0D] text-xs font-bold transition-all disabled:opacity-60"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+                    <span>{bn ? 'রিফ্রেশ করুন' : 'Refresh'}</span>
+                  </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {videoTasks.map((vid) => {
                     const dailyLimit = vid.dailyLimitPerUser || 1;
                     const used = vid.todayViewsByUser || 0;
                     const maxed = used >= dailyLimit;
+                    const durationSec = vid.durationSeconds || 30;
+                    const durationLabel =
+                      durationSec >= 60
+                        ? `${Math.ceil(durationSec / 60)} min`
+                        : `${durationSec}s`;
+
                     return (
                       <article
                         key={vid.id}
-                        className="bg-white rounded-3xl border border-[#E2E8F0] overflow-hidden flex flex-col"
+                        className="group rounded-2xl bg-[#171719] border border-[#D4AF37]/20 hover:border-[#D4AF37]/50 overflow-hidden flex flex-col justify-between transition-all duration-150"
                       >
-                        <div className="relative aspect-video bg-[#0F172A] flex items-center justify-center">
+                        <div className="relative aspect-video bg-[#0B0B0D] flex items-center justify-center overflow-hidden">
                           {vid.thumbnailUrl ? (
                             <img
                               src={vid.thumbnailUrl}
-                              alt={vid.title}
+                              alt={bn ? vid.titleBn || vid.title : vid.title}
                               referrerPolicy="no-referrer"
-                              className="w-full h-full object-cover"
+                              className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
                             />
                           ) : (
-                            <Play className="w-10 h-10 text-white/70" />
+                            <div className="w-full h-full bg-gradient-to-br from-[#1E1E22] to-[#0B0B0D] flex items-center justify-center">
+                              <Play className="w-10 h-10 text-[#D4AF37]/60" />
+                            </div>
                           )}
                         </div>
+
                         <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between text-xs text-[#64748B]">
-                              <span>{vid.durationSeconds || 30}s</span>
-                              <span className="font-mono font-bold text-[#059669]">
-                                +{formatPts(vid.rewardPoints)}
-                              </span>
+                          <div className="flex items-start gap-3">
+                            <span className="w-9 h-9 rounded-xl bg-[#D4AF37]/12 text-[#E8C158] flex items-center justify-center shrink-0">
+                              <PlayCircle className="w-4.5 h-4.5" strokeWidth={2} />
+                            </span>
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <h3 className="text-sm sm:text-[15px] font-bold text-[#F5F5F5] leading-snug line-clamp-2 group-hover:text-[#F3D174] transition-colors">
+                                {bn ? vid.titleBn || vid.title : vid.title}
+                              </h3>
+                              <p className="text-xs text-[#A1A1AA] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums">
+                                <span className="inline-flex items-center gap-1">
+                                  <Clock className="w-3 h-3" />
+                                  {durationLabel}
+                                </span>
+                                <span aria-hidden="true" className="text-[#3F3F46]">·</span>
+                                <span>
+                                  {used}/{dailyLimit} {bn ? 'আজ' : 'today'}
+                                </span>
+                                {vid.sponsorName && (
+                                  <>
+                                    <span aria-hidden="true" className="text-[#3F3F46]">·</span>
+                                    <span className="truncate">{vid.sponsorName}</span>
+                                  </>
+                                )}
+                              </p>
                             </div>
-                            <h3 className="text-sm font-bold text-[#0F172A]">
-                              {bn ? vid.titleBn || vid.title : vid.title}
-                            </h3>
-                            <p className="text-[11px] text-[#64748B]">
-                              {bn ? 'আজ দেখেছেন:' : 'Today:'} {used}/{dailyLimit}
-                              {vid.sponsorName ? ` · ${vid.sponsorName}` : ''}
-                            </p>
                           </div>
-                          <button
-                            type="button"
-                            disabled={maxed}
-                            onClick={() => startVideoTask(vid)}
-                            className="w-full h-10 rounded-xl bg-[#059669] text-white text-xs font-semibold hover:bg-[#047857] disabled:bg-[#E2E8F0] disabled:text-[#64748B] transition-colors inline-flex items-center justify-center gap-1.5"
-                          >
-                            <Play className="w-3.5 h-3.5 fill-current" />
-                            {maxed
-                              ? bn
-                                ? 'দৈনিক সীমা শেষ'
-                                : 'Daily limit reached'
-                              : bn
-                                ? 'ভিডিও দেখুন'
-                                : 'Watch & Earn'}
-                          </button>
+
+                          <div className="pt-3 border-t border-[#26262B] flex items-center justify-between gap-3">
+                            <span className="font-mono font-bold text-sm text-[#E8C158] tabular-nums whitespace-nowrap">
+                              +{formatPts(vid.rewardPoints)}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={maxed}
+                              onClick={() => void startVideoTask(vid)}
+                              className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] active:scale-[0.98] text-[#0B0B0D] text-xs font-bold whitespace-nowrap shrink-0 transition-all disabled:bg-[#26262B] disabled:text-[#71717A] disabled:cursor-not-allowed"
+                            >
+                              <Play className="w-3.5 h-3.5 fill-current" />
+                              <span>
+                                {maxed
+                                  ? bn
+                                    ? 'সীমা শেষ'
+                                    : 'Limit Reached'
+                                  : bn
+                                    ? 'কাজ শুরু করুন'
+                                    : 'Start Task'}
+                              </span>
+                            </button>
+                          </div>
                         </div>
                       </article>
                     );
@@ -981,19 +1001,19 @@ export const TasksPage: React.FC<TasksPageProps> = ({
       {/* Submit Work Modal */}
       {activeTask && (
         <div
-          className="fixed inset-0 z-50 bg-[#0F172A]/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setActiveTask(null)}
         >
           <div
-            className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl border border-[#E2E8F0] p-6 space-y-5 shadow-2xl max-h-[88vh] overflow-y-auto"
+            className="w-full sm:max-w-lg bg-[#171719] rounded-t-3xl sm:rounded-3xl border border-[#D4AF37]/25 p-6 space-y-5 shadow-2xl max-h-[88vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#E8C158] font-medium tabular-nums">
                   {categoryLabel(activeTask.category, lang)} · +{formatPts(activeTask.rewardPoints)}
                 </p>
-                <h3 className="text-lg font-bold text-[#0F172A] mt-0.5">
+                <h3 className="text-lg font-bold text-[#F5F5F5] mt-0.5">
                   {bn ? activeTask.titleBn || activeTask.title : activeTask.title}
                 </h3>
               </div>
@@ -1001,19 +1021,19 @@ export const TasksPage: React.FC<TasksPageProps> = ({
                 type="button"
                 onClick={() => setActiveTask(null)}
                 aria-label="Close"
-                className="w-9 h-9 rounded-xl flex items-center justify-center text-[#64748B] hover:bg-[#F1F5F9]"
+                className="w-10 h-10 rounded-xl flex items-center justify-center text-[#A1A1AA] hover:text-[#F5F5F5] hover:bg-[#1E1E22] transition-colors"
               >
                 <X className="w-4.5 h-4.5" />
               </button>
             </div>
 
-            <div className="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 text-xs text-[#334155] leading-relaxed whitespace-pre-line">
+            <div className="rounded-2xl bg-[#0B0B0D] border border-[#26262B] p-4 text-xs text-[#D4D4D8] leading-relaxed whitespace-pre-line">
               {bn ? activeTask.instructionsBn || activeTask.instructions : activeTask.instructions}
             </div>
 
             <form onSubmit={handleSubmitWork} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#334155]">
+                <label className="block text-xs font-semibold text-[#E4E4E7]">
                   {bn ? 'আপনার সম্পন্ন কাজ লিখুন' : 'Completed Work / Answer'}
                 </label>
                 <textarea
@@ -1021,16 +1041,16 @@ export const TasksPage: React.FC<TasksPageProps> = ({
                   value={workText}
                   onChange={(e) => setWorkText(e.target.value)}
                   placeholder={bn ? 'এখানে কাজের উত্তর বা টেক্সট দিন...' : 'Paste or type your completed work here...'}
-                  className="w-full p-3.5 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#1D4ED8]"
+                  className="w-full p-3.5 rounded-xl bg-[#0B0B0D] border border-[#26262B] text-sm text-[#F5F5F5] placeholder-[#71717A] focus:outline-none focus:border-[#D4AF37]"
                 />
               </div>
 
               {activeTask.allowFileUpload && (
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-[#334155]">
+                  <label className="block text-xs font-semibold text-[#E4E4E7]">
                     {bn ? 'ফাইল সংযুক্ত করুন (ঐচ্ছিক, সর্বোচ্চ ২ MB)' : 'Attach File (optional, max 2 MB)'}
                   </label>
-                  <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-[#94A3B8] text-xs font-semibold text-[#334155] hover:border-[#1D4ED8] hover:text-[#1D4ED8] cursor-pointer transition-colors">
+                  <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-[#3F3F46] text-xs font-semibold text-[#D4D4D8] hover:border-[#D4AF37] hover:text-[#E8C158] cursor-pointer transition-colors">
                     <Upload className="w-4 h-4" />
                     <span>{attachment ? attachment.name : bn ? 'ফাইল নির্বাচন করুন' : 'Choose file'}</span>
                     <input
@@ -1044,21 +1064,21 @@ export const TasksPage: React.FC<TasksPageProps> = ({
               )}
 
               {submitError && (
-                <p className="text-xs font-semibold text-rose-600">{submitError}</p>
+                <p className="text-xs font-semibold text-rose-400">{submitError}</p>
               )}
 
               <div className="flex items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => setActiveTask(null)}
-                  className="px-4 h-11 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#334155]"
+                  className="px-4 h-11 rounded-xl border border-[#26262B] text-xs font-semibold text-[#D4D4D8] hover:text-[#F5F5F5] hover:bg-[#1E1E22] transition-colors"
                 >
                   {bn ? 'বাতিল' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 h-11 rounded-xl bg-[#059669] text-white text-xs font-semibold hover:bg-[#047857] disabled:opacity-50"
+                  className="px-5 h-11 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] text-xs font-bold disabled:opacity-50 transition-colors"
                 >
                   {submitting
                     ? bn
@@ -1077,22 +1097,22 @@ export const TasksPage: React.FC<TasksPageProps> = ({
       {/* Video Watch Modal */}
       {activeVideo && (
         <div
-          className="fixed inset-0 z-50 bg-[#0F172A]/75 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={closeVideoModal}
         >
           <div
-            className="w-full max-w-lg bg-white rounded-3xl overflow-hidden shadow-2xl border border-[#E2E8F0]"
+            className="w-full max-w-lg bg-[#171719] rounded-3xl overflow-hidden shadow-2xl border border-[#D4AF37]/25"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[#F1F5F9]">
-              <h3 className="text-sm font-bold text-[#0F172A] truncate">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[#26262B]">
+              <h3 className="text-sm font-bold text-[#F5F5F5] truncate">
                 {bn ? activeVideo.titleBn || activeVideo.title : activeVideo.title}
               </h3>
               <button
                 type="button"
                 onClick={closeVideoModal}
                 aria-label="Close"
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#64748B] hover:bg-[#F1F5F9]"
+                className="w-9 h-9 rounded-xl flex items-center justify-center text-[#A1A1AA] hover:text-[#F5F5F5] hover:bg-[#1E1E22] transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1108,9 +1128,9 @@ export const TasksPage: React.FC<TasksPageProps> = ({
                 />
               ) : (
                 <div className="text-center text-white/80 space-y-2 p-6">
-                  <Play className="w-10 h-10 mx-auto" />
-                  <p className="text-xs">
-                    {bn ? 'স্পনসরড ভিডিও প্লে হচ্ছে...' : 'Sponsored campaign verification active'}
+                  <Play className="w-10 h-10 mx-auto text-[#D4AF37]" />
+                  <p className="text-xs text-[#D4D4D8]">
+                    {bn ? 'ভিডিও চলছে...' : 'Video playback active'}
                   </p>
                 </div>
               )}
@@ -1118,37 +1138,40 @@ export const TasksPage: React.FC<TasksPageProps> = ({
 
             <div className="p-5 space-y-4">
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-medium text-[#334155]">
+                <div className="flex items-center justify-between text-xs font-medium text-[#D4D4D8]">
                   <span>{bn ? 'দেখার অগ্রগতি' : 'Viewing progress'}</span>
-                  <span className="font-mono tabular-nums">
+                  <span className="font-mono tabular-nums text-[#E8C158]">
                     {Math.min(videoElapsedSec, videoRequiredSec)}s / {videoRequiredSec}s
                   </span>
                 </div>
-                <div className="h-2.5 w-full bg-[#E2E8F0] rounded-full overflow-hidden">
+                <div className="h-2.5 w-full bg-[#26262B] rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-[#059669] transition-all duration-300"
+                    className="h-full bg-[#D4AF37] transition-all duration-300"
                     style={{ width: `${videoProgress}%` }}
                   />
                 </div>
               </div>
 
               {videoError && (
-                <p className="text-xs font-semibold text-rose-600">{videoError}</p>
+                <p className="text-xs font-semibold text-rose-400">{videoError}</p>
               )}
 
               <button
                 type="button"
                 disabled={videoBusy || !videoSessionId || videoElapsedSec < videoRequiredSec}
                 onClick={claimVideoReward}
-                className="w-full h-11 rounded-xl bg-[#059669] text-white text-sm font-semibold hover:bg-[#047857] disabled:bg-[#E2E8F0] disabled:text-[#64748B] transition-colors"
+                className="w-full h-11 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] text-sm font-bold disabled:bg-[#26262B] disabled:text-[#71717A] transition-colors inline-flex items-center justify-center gap-2"
               >
-                {videoElapsedSec < videoRequiredSec
-                  ? bn
-                    ? `${videoRequiredSec - videoElapsedSec} সেকেন্ড অপেক্ষা করুন`
-                    : `Watch ${videoRequiredSec - videoElapsedSec}s more`
-                  : bn
-                    ? `+${activeVideo.rewardPoints} পয়েন্ট সংগ্রহ করুন`
-                    : `Claim +${activeVideo.rewardPoints} pts`}
+                {videoBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>
+                  {videoElapsedSec < videoRequiredSec
+                    ? bn
+                      ? `${videoRequiredSec - videoElapsedSec} সেকেন্ড অপেক্ষা করুন`
+                      : `Watch ${videoRequiredSec - videoElapsedSec}s more`
+                    : bn
+                      ? `+${activeVideo.rewardPoints} পয়েন্ট সংগ্রহ করুন`
+                      : `Claim +${activeVideo.rewardPoints} pts`}
+                </span>
               </button>
             </div>
           </div>

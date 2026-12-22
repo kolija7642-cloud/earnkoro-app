@@ -99,15 +99,15 @@ export const ConvertPointsPage: React.FC<ConvertPointsPageProps> = ({
           type="button"
           onClick={() => onNavigate('wallet')}
           aria-label="Back to wallet"
-          className="w-10 h-10 rounded-xl border border-[#E2E8F0] bg-white flex items-center justify-center text-[#334155] hover:border-[#1D4ED8]"
+          className="w-10 h-10 rounded-xl border border-[#26262B] bg-[#171719] flex items-center justify-center text-[#F5F5F5] hover:border-[#D4AF37] hover:text-[#D4AF37] transition-colors shrink-0"
         >
           <ArrowLeft className="w-4.5 h-4.5" />
         </button>
-        <div>
-          <h1 className="text-2xl font-bold text-[#0F172A] tracking-tight">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-extrabold text-[#F5F5F5] tracking-tight">
             {bn ? 'পয়েন্ট কনভার্ট করুন' : 'Convert Points'}
           </h1>
-          <p className="text-xs text-[#64748B]">
+          <p className="text-xs text-[#A1A1AA]">
             {bn
               ? 'কনভার্ট করলে টাকা ওয়ালেটে যোগ হবে; এটি স্বয়ংক্রিয়ভাবে উত্তোলন করে না।'
               : 'Converting moves approved points into your BDT wallet and does not automatically withdraw money.'}
@@ -118,37 +118,37 @@ export const ConvertPointsPage: React.FC<ConvertPointsPageProps> = ({
       {/* Balances & Rate Table */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section className="lg:col-span-5 space-y-4">
-          <div className="bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-4">
+          <div className="bg-[#171719] rounded-2xl border border-[#D4AF37]/30 p-6 space-y-4">
             <div>
-              <p className="text-xs font-medium text-[#64748B]">
+              <p className="text-xs font-medium text-[#A1A1AA]">
                 {bn ? 'কনভার্টযোগ্য উপলব্ধ পয়েন্ট' : 'Eligible Available Points'}
               </p>
-              <p className="text-4xl font-extrabold font-mono tabular-nums text-[#1D4ED8] mt-1">
+              <p className="text-4xl font-extrabold font-mono tabular-nums text-[#D4AF37] mt-1">
                 {user.availablePoints.toLocaleString('en-US')}
               </p>
             </div>
-            <div className="pt-4 border-t border-[#F1F5F9] flex items-center justify-between text-xs">
-              <span className="text-[#64748B] inline-flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-amber-600" />
+            <div className="pt-4 border-t border-[#26262B] flex items-center justify-between text-xs">
+              <span className="text-[#A1A1AA] inline-flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-amber-400" />
                 {bn ? 'পেন্ডিং পয়েন্ট (আলাদা)' : 'Pending Points (separate)'}
               </span>
-              <span className="font-mono font-bold tabular-nums text-[#334155]">
+              <span className="font-mono font-bold tabular-nums text-amber-300">
                 {formatPts(user.pendingPoints)}
               </span>
             </div>
             <div className="flex items-center justify-between text-xs">
-              <span className="text-[#64748B]">{bn ? 'বর্তমান BDT ওয়ালেট' : 'Current BDT Wallet'}</span>
-              <span className="font-mono font-bold tabular-nums text-[#059669]">
+              <span className="text-[#A1A1AA]">{bn ? 'বর্তমান BDT ওয়ালেট' : 'Current BDT Wallet'}</span>
+              <span className="font-mono font-bold tabular-nums text-[#F5F5F5]">
                 {formatBdt(user.availableBdt)}
               </span>
             </div>
           </div>
 
-          <div className="bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-3">
-            <h2 className="text-sm font-bold text-[#0F172A]">
+          <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-6 space-y-3">
+            <h2 className="text-sm font-bold text-[#F5F5F5]">
               {bn ? 'কনভার্সন রেট' : 'Conversion Rate'}
             </h2>
-            <div className="divide-y divide-[#F1F5F9] text-xs font-mono tabular-nums">
+            <div className="divide-y divide-[#26262B] text-xs font-mono tabular-nums">
               {[
                 { pts: 1, bdt: 10 / rate },
                 { pts: rate, bdt: 10 },
@@ -156,8 +156,8 @@ export const ConvertPointsPage: React.FC<ConvertPointsPageProps> = ({
                 { pts: rate * 50, bdt: 500 },
               ].map((row) => (
                 <div key={row.pts} className="py-2.5 flex items-center justify-between">
-                  <span className="text-[#334155]">{row.pts.toLocaleString('en-US')} points</span>
-                  <span className="font-bold text-[#059669]">
+                  <span className="text-[#D4D4D8]">{row.pts.toLocaleString('en-US')} points</span>
+                  <span className="font-bold text-[#D4AF37]">
                     ৳{row.bdt.toFixed(row.bdt < 1 ? 2 : 0)}
                   </span>
                 </div>
@@ -167,14 +167,14 @@ export const ConvertPointsPage: React.FC<ConvertPointsPageProps> = ({
         </section>
 
         {/* Conversion Form */}
-        <section className="lg:col-span-7 bg-white rounded-3xl border border-[#E2E8F0] p-6 sm:p-7 space-y-5">
-          <h2 className="text-base font-bold text-[#0F172A]">
+        <section className="lg:col-span-7 bg-[#171719] rounded-2xl border border-[#26262B] p-6 sm:p-7 space-y-5">
+          <h2 className="text-base font-bold text-[#F5F5F5]">
             {bn ? 'পয়েন্ট থেকে BDT' : 'Points to BDT'}
           </h2>
 
           <form onSubmit={openConfirm} className="space-y-5">
             <div className="space-y-2">
-              <label htmlFor="convert-pts" className="block text-xs font-semibold text-[#334155]">
+              <label htmlFor="convert-pts" className="block text-xs font-semibold text-[#D4D4D8]">
                 {bn ? 'কত পয়েন্ট কনভার্ট করবেন?' : 'Points to convert'}
               </label>
               <input
@@ -188,7 +188,7 @@ export const ConvertPointsPage: React.FC<ConvertPointsPageProps> = ({
                   if (error) setError('');
                 }}
                 placeholder="100"
-                className="w-full h-14 px-4 rounded-xl border border-[#CBD5E1] font-mono text-lg font-bold text-[#0F172A] focus:outline-none focus:border-[#1D4ED8]"
+                className="w-full h-14 px-4 rounded-xl bg-[#111114] border border-[#26262B] font-mono text-lg font-bold text-[#F5F5F5] placeholder-[#71717A] focus:outline-none focus:border-[#D4AF37]"
               />
               <div className="flex flex-wrap gap-2 pt-1">
                 {[100, 1000, 5000].map((preset) => (
@@ -196,7 +196,7 @@ export const ConvertPointsPage: React.FC<ConvertPointsPageProps> = ({
                     key={preset}
                     type="button"
                     onClick={() => setPointsInput(String(preset))}
-                    className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] text-xs font-mono font-semibold text-[#334155] hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
+                    className="px-3 py-1.5 rounded-lg bg-[#111114] border border-[#26262B] text-xs font-mono font-semibold text-[#D4D4D8] hover:border-[#D4AF37] hover:text-[#D4AF37] transition-colors"
                   >
                     {preset.toLocaleString()}
                   </button>
@@ -204,28 +204,28 @@ export const ConvertPointsPage: React.FC<ConvertPointsPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setPointsInput(String(user.availablePoints))}
-                  className="px-3 py-1.5 rounded-lg border border-[#CBD5E1] text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF]"
+                  className="px-3 py-1.5 rounded-lg bg-[#D4AF37]/12 border border-[#D4AF37]/40 text-xs font-semibold text-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#0B0B0D] transition-colors"
                 >
                   {bn ? 'সর্বোচ্চ' : 'Max'}
                 </button>
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] p-4 flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#065F46]">
+            <div className="rounded-2xl bg-[#111114] border border-[#D4AF37]/30 p-4 flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-[#D4D4D8]">
                 {bn ? 'প্রাপ্ত BDT পরিমাণ' : 'BDT Amount to Receive'}
               </span>
-              <span className="text-2xl font-extrabold font-mono tabular-nums text-[#059669]">
+              <span className="text-2xl font-extrabold font-mono tabular-nums text-[#D4AF37]">
                 {formatBdt(bdtReceive)}
               </span>
             </div>
 
-            {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
+            {error && <p className="text-xs font-semibold text-rose-400">{error}</p>}
 
             <button
               type="submit"
               disabled={converting || user.availablePoints < 10}
-              className="w-full h-12 rounded-xl bg-[#1D4ED8] text-white text-sm font-semibold hover:bg-[#1E40AF] disabled:bg-[#E2E8F0] disabled:text-[#64748B] transition-colors inline-flex items-center justify-center gap-2"
+              className="w-full h-12 rounded-xl bg-[#D4AF37] text-[#0B0B0D] text-sm font-bold hover:bg-[#E8C158] disabled:bg-[#26262B] disabled:text-[#71717A] transition-colors inline-flex items-center justify-center gap-2"
             >
               <ArrowRightLeft className="w-4 h-4" />
               {bn ? 'পয়েন্ট কনভার্ট করুন' : 'Convert Points'}
@@ -235,28 +235,28 @@ export const ConvertPointsPage: React.FC<ConvertPointsPageProps> = ({
       </div>
 
       {/* Conversion History */}
-      <section className="bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-4">
-        <h2 className="text-base font-bold text-[#0F172A]">
+      <section className="bg-[#171719] rounded-2xl border border-[#26262B] p-6 space-y-4">
+        <h2 className="text-base font-bold text-[#F5F5F5]">
           {bn ? 'কনভার্সনের ইতিহাস' : 'Conversion History'}
         </h2>
         {loading ? (
-          <p className="text-xs text-[#64748B] py-4">{bn ? 'লোড হচ্ছে...' : 'Loading...'}</p>
+          <p className="text-xs text-[#A1A1AA] py-4">{bn ? 'লোড হচ্ছে...' : 'Loading...'}</p>
         ) : conversions.length === 0 ? (
-          <p className="text-xs text-[#64748B] py-6 text-center">
+          <p className="text-xs text-[#A1A1AA] py-6 text-center">
             {bn ? 'এখনো কোনো পয়েন্ট কনভার্ট করা হয়নি।' : 'No conversions yet.'}
           </p>
         ) : (
-          <div className="divide-y divide-[#F1F5F9]">
+          <div className="divide-y divide-[#26262B]">
             {conversions.map((c) => (
-              <div key={c.id} className="py-3 flex items-center justify-between gap-3 text-sm">
+              <div key={c.id} className="py-3 flex items-center justify-between gap-3 text-sm flex-wrap">
                 <div>
-                  <p className="font-mono text-xs font-semibold text-[#0F172A]">{c.id}</p>
-                  <p className="text-[11px] text-[#64748B]">{formatDateTime(c.createdAt, lang)}</p>
+                  <p className="font-mono text-xs font-semibold text-[#F5F5F5]">{c.id}</p>
+                  <p className="text-[11px] text-[#A1A1AA]">{formatDateTime(c.createdAt, lang)}</p>
                 </div>
                 <div className="text-right font-mono tabular-nums text-xs">
-                  <span className="text-[#64748B]">-{c.pointsDeducted.toLocaleString()} pts</span>
-                  <span className="mx-2 text-[#CBD5E1]">→</span>
-                  <span className="font-bold text-[#059669]">+{formatBdt(c.bdtCredited)}</span>
+                  <span className="text-[#A1A1AA]">-{c.pointsDeducted.toLocaleString()} pts</span>
+                  <span className="mx-2 text-[#52525B]">→</span>
+                  <span className="font-bold text-[#D4AF37]">+{formatBdt(c.bdtCredited)}</span>
                 </div>
               </div>
             ))}
@@ -267,21 +267,21 @@ export const ConvertPointsPage: React.FC<ConvertPointsPageProps> = ({
       {/* Confirmation Dialog */}
       {confirmOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#0F172A]/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setConfirmOpen(false)}
         >
           <div
-            className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl border border-[#E2E8F0] space-y-5 text-center"
+            className="w-full max-w-sm bg-[#171719] rounded-2xl p-6 shadow-2xl border border-[#D4AF37]/30 space-y-5 text-center"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-2xl bg-[#D4AF37]/15 text-[#D4AF37] flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">
-              <h3 className="text-lg font-bold text-[#0F172A]">
+              <h3 className="text-lg font-bold text-[#F5F5F5]">
                 {bn ? 'কনভার্সন নিশ্চিত করুন' : 'Confirm Conversion'}
               </h3>
-              <p className="text-xs text-[#475569] leading-relaxed">
+              <p className="text-xs text-[#A1A1AA] leading-relaxed">
                 {bn
                   ? `${pointsNum.toLocaleString()} পয়েন্ট কেটে ${formatBdt(bdtReceive)} আপনার BDT ওয়ালেটে যোগ করা হবে।`
                   : `Deduct ${pointsNum.toLocaleString()} points and credit ${formatBdt(bdtReceive)} to your BDT wallet.`}
@@ -291,7 +291,7 @@ export const ConvertPointsPage: React.FC<ConvertPointsPageProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmOpen(false)}
-                className="h-11 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#334155]"
+                className="h-11 rounded-xl border border-[#26262B] bg-[#111114] text-xs font-semibold text-[#D4D4D8] hover:text-[#F5F5F5]"
               >
                 {bn ? 'বাতিল' : 'Cancel'}
               </button>
@@ -299,7 +299,7 @@ export const ConvertPointsPage: React.FC<ConvertPointsPageProps> = ({
                 type="button"
                 disabled={converting}
                 onClick={confirmConvert}
-                className="h-11 rounded-xl bg-[#059669] text-white text-xs font-semibold hover:bg-[#047857] disabled:opacity-50"
+                className="h-11 rounded-xl bg-[#D4AF37] text-[#0B0B0D] text-xs font-bold hover:bg-[#E8C158] disabled:opacity-50"
               >
                 {converting ? (bn ? 'হচ্ছে...' : 'Processing...') : bn ? 'নিশ্চিত করুন' : 'Confirm'}
               </button>

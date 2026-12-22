@@ -5,6 +5,7 @@ interface LegalFooterProps {
   onNavigatePath: (path: '/terms' | '/privacy' | '/') => void;
   summaryText?: string;
   compact?: boolean;
+  dark?: boolean;
 }
 
 export const LegalFooter: React.FC<LegalFooterProps> = ({
@@ -18,38 +19,33 @@ export const LegalFooter: React.FC<LegalFooterProps> = ({
   };
 
   return (
-    <footer className={`border-t border-[#E2E8F0] bg-white ${compact ? '' : 'mt-auto'}`}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#64748B]">
+    <footer className={`border-t border-[#26262B] bg-[#0B0B0D] ${compact ? '' : 'mt-auto'}`}>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#A1A1AA]">
         <a
           href="/"
           onClick={(e) => handleLink(e, '/')}
-          className="inline-flex items-center shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-lg"
+          className="inline-flex items-center shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] rounded-lg"
         >
-          <EarnKoroLogo size={24} />
+          <EarnKoroLogo size={24} inverted />
         </a>
 
         {summaryText && (
-          <p className="text-center text-[11px] sm:text-xs text-[#64748B]">
-            {summaryText}
-          </p>
+          <p className="text-center text-[11px] sm:text-xs text-[#A1A1AA]">{summaryText}</p>
         )}
 
-        <nav
-          aria-label="Legal"
-          className="flex flex-wrap items-center justify-center gap-4 font-semibold text-[#475569]"
-        >
+        <nav aria-label="Legal" className="flex flex-wrap items-center justify-center gap-4 font-semibold text-[#D4D4D8]">
           <a
             href="/terms"
             onClick={(e) => handleLink(e, '/terms')}
-            className="hover:text-[#1D4ED8] transition-colors whitespace-nowrap"
+            className="hover:text-[#D4AF37] transition-colors whitespace-nowrap"
           >
             Terms of Service
           </a>
-          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+          <span aria-hidden="true" className="text-[#3F3F46]">·</span>
           <a
             href="/privacy"
             onClick={(e) => handleLink(e, '/privacy')}
-            className="hover:text-[#1D4ED8] transition-colors whitespace-nowrap"
+            className="hover:text-[#D4AF37] transition-colors whitespace-nowrap"
           >
             Privacy Policy
           </a>

@@ -176,23 +176,23 @@ export const CallModal: React.FC<CallModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0F172A]/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
       onClick={mode === 'confirm' || mode === 'summary' ? onClose : undefined}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm bg-white rounded-3xl border border-[#E2E8F0] p-6 shadow-2xl space-y-5"
+        className="w-full max-w-sm bg-[#171719] rounded-2xl border border-[#26262B] p-6 shadow-2xl space-y-5"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${callType === 'video' ? 'bg-[#EFF6FF] text-[#1D4ED8]' : 'bg-[#ECFDF5] text-[#059669]'}`}>
+            <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${callType === 'video' ? 'bg-[#D4AF37]/12 text-[#D4AF37]' : 'bg-[#D4AF37]/12 text-emerald-400'}`}>
               {callType === 'video' ? <Video className="w-5 h-5" /> : <Phone className="w-5 h-5" />}
             </div>
             <div className="min-w-0">
-              <h3 className="text-base font-bold text-[#0F172A] truncate">
+              <h3 className="text-base font-bold text-[#F5F5F5] truncate">
                 {callType === 'video' ? (bn ? 'ভিডিও কল' : 'Video Call') : (bn ? 'অডিও কল' : 'Audio Call')}
               </h3>
-              <p className="text-xs text-[#64748B] truncate">
+              <p className="text-xs text-[#A1A1AA] truncate">
                 {targetUser?.name || call?.callerName || call?.otherName || ''}
               </p>
             </div>
@@ -202,7 +202,7 @@ export const CallModal: React.FC<CallModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="w-9 h-9 rounded-xl flex items-center justify-center text-[#64748B] hover:bg-[#F1F5F9]"
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-[#A1A1AA] hover:bg-[#0B0B0D]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -212,13 +212,13 @@ export const CallModal: React.FC<CallModalProps> = ({
         {mode === 'confirm' && (
           <>
             {loadingCfg ? (
-              <p className="text-xs text-[#64748B] text-center py-4">
+              <p className="text-xs text-[#A1A1AA] text-center py-4">
                 {bn ? 'লোড হচ্ছে...' : 'Loading call rate...'}
               </p>
             ) : (
               <div className="space-y-4">
                 {!config?.rtcConfigured && (
-                  <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-900 space-y-1">
+                  <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-3.5 text-xs text-amber-300 space-y-1">
                     <p className="font-bold flex items-center gap-1.5">
                       <AlertTriangle className="w-4 h-4 shrink-0" />
                       {bn ? 'মিডিয়া সেবা কনফিগার করা হয়নি' : 'Media service not configured'}
@@ -231,40 +231,40 @@ export const CallModal: React.FC<CallModalProps> = ({
                   </div>
                 )}
 
-                <div className="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 space-y-2 text-xs">
+                <div className="rounded-2xl bg-[#111114] border border-[#26262B] p-4 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="text-[#64748B]">{bn ? 'প্রতি মিনিট রেট' : 'Rate per minute'}</span>
-                    <span className="font-mono font-bold text-[#0F172A] tabular-nums">
+                    <span className="text-[#A1A1AA]">{bn ? 'প্রতি মিনিট রেট' : 'Rate per minute'}</span>
+                    <span className="font-mono font-bold text-[#F5F5F5] tabular-nums">
                       {rate} {bn ? 'পয়েন্ট/মিনিট' : 'pts/min'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[#64748B]">{bn ? 'আপনার বর্তমান পয়েন্ট' : 'Your available points'}</span>
-                    <span className="font-mono font-bold text-[#059669] tabular-nums">
+                    <span className="text-[#A1A1AA]">{bn ? 'আপনার বর্তমান পয়েন্ট' : 'Your available points'}</span>
+                    <span className="font-mono font-bold text-emerald-400 tabular-nums">
                       {user.availablePoints.toLocaleString()} pts
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[#64748B]">{bn ? 'সর্বোচ্চ কথা বলার সময়' : 'Estimated max time'}</span>
-                    <span className="font-mono font-semibold text-[#334155] tabular-nums">
+                    <span className="text-[#A1A1AA]">{bn ? 'সর্বোচ্চ কথা বলার সময়' : 'Estimated max time'}</span>
+                    <span className="font-mono font-semibold text-[#D4D4D8] tabular-nums">
                       ~{maxMinutes} min
                     </span>
                   </div>
                 </div>
 
-                <p className="text-[11px] text-[#64748B] leading-relaxed">
+                <p className="text-[11px] text-[#A1A1AA] leading-relaxed">
                   {bn
                     ? 'শুধুমাত্র কলকারী পয়েন্ট পরিশোধ করবেন। কল গ্রহণ করার পর থেকেই সময় গণনা শুরু হবে। কল না ধরলে বা বাতিল হলে কোনো পয়েন্ট কাটা হবে না।'
                     : 'Only the caller is charged. Billing starts only after the call is answered. Missed, rejected, or cancelled calls cost 0 points.'}
                 </p>
 
-                {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
+                {error && <p className="text-xs font-medium text-rose-400">{error}</p>}
 
                 <div className="flex items-center gap-2 pt-1">
                   <button
                     type="button"
                     onClick={onClose}
-                    className="flex-1 h-11 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]"
+                    className="flex-1 h-11 rounded-xl border border-[#26262B] text-xs font-semibold text-[#D4D4D8] hover:bg-[#111114]"
                   >
                     {bn ? 'বাতিল' : 'Cancel'}
                   </button>
@@ -272,7 +272,7 @@ export const CallModal: React.FC<CallModalProps> = ({
                     type="button"
                     disabled={busy || !config?.rtcConfigured || user.availablePoints < rate}
                     onClick={handleConfirmStart}
-                    className="flex-1 h-11 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold disabled:opacity-50"
+                    className="flex-1 h-11 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] text-xs font-semibold disabled:opacity-50"
                   >
                     {busy ? (bn ? 'শুরু হচ্ছে...' : 'Calling...') : bn ? 'নিশ্চিত করে কল দিন' : 'Confirm & Call'}
                   </button>
@@ -284,10 +284,10 @@ export const CallModal: React.FC<CallModalProps> = ({
 
         {mode === 'incoming' && call && (
           <div className="space-y-4 text-center">
-            <p className="text-sm font-semibold text-[#0F172A]">
+            <p className="text-sm font-semibold text-[#F5F5F5]">
               {bn ? 'আপনাকে কল করা হচ্ছে...' : 'Incoming call...'}
             </p>
-            <p className="text-xs text-[#059669] font-medium">
+            <p className="text-xs text-emerald-400 font-medium">
               {bn ? 'কল গ্রহণ করলে আপনার কোনো পয়েন্ট কাটা হবে না।' : 'Answering this call is free for you (0 points).'}
             </p>
             <div className="flex items-center gap-3 pt-2">
@@ -295,7 +295,7 @@ export const CallModal: React.FC<CallModalProps> = ({
                 type="button"
                 disabled={busy}
                 onClick={handleReject}
-                className="flex-1 h-11 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700"
+                className="flex-1 h-11 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-400 text-xs font-semibold hover:bg-rose-500/25"
               >
                 {bn ? 'কেটে দিন' : 'Decline'}
               </button>
@@ -303,7 +303,7 @@ export const CallModal: React.FC<CallModalProps> = ({
                 type="button"
                 disabled={busy}
                 onClick={handleAnswer}
-                className="flex-1 h-11 rounded-xl bg-[#059669] text-white text-xs font-semibold hover:bg-[#047857]"
+                className="flex-1 h-11 rounded-xl bg-[#D4AF37] text-[#0B0B0D] text-xs font-semibold hover:bg-[#E8C158]"
               >
                 {bn ? 'রিসিভ করুন' : 'Answer'}
               </button>
@@ -313,21 +313,21 @@ export const CallModal: React.FC<CallModalProps> = ({
 
         {mode === 'active' && call && (
           <div className="space-y-4 text-center">
-            <p className="text-xs font-semibold text-[#475569]">
+            <p className="text-xs font-semibold text-[#A1A1AA]">
               {call.status === 'ringing'
                 ? bn ? 'রিং হচ্ছে...' : 'Ringing...'
                 : bn ? 'কল সংযুক্ত (সময় ও পয়েন্ট হিসাব চলছে)' : 'Call active (server billing)'}
             </p>
-            <p className="text-4xl font-extrabold font-mono tabular-nums text-[#0F172A]">
+            <p className="text-4xl font-extrabold font-mono tabular-nums text-[#F5F5F5]">
               {formatDuration(elapsed)}
             </p>
             {isCaller && (
-              <p className="text-xs font-mono text-[#1D4ED8] tabular-nums">
+              <p className="text-xs font-mono text-[#D4AF37] tabular-nums">
                 {bn ? 'ব্যবহৃত পয়েন্ট:' : 'Points used:'} {pointsUsed} pts
               </p>
             )}
             {isCaller && lowBalance && (
-              <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              <p className="text-xs font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2">
                 {bn
                   ? 'সতর্কতা: আপনার পয়েন্ট প্রায় শেষ হয়ে গেছে। পয়েন্ট শেষ হলে কল স্বয়ংক্রিয়ভাবে বন্ধ হবে।'
                   : 'Low balance warning: call will end automatically when points reach 0.'}
@@ -337,7 +337,7 @@ export const CallModal: React.FC<CallModalProps> = ({
               type="button"
               disabled={busy}
               onClick={handleEnd}
-              className="w-full h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-2"
+              className="w-full h-11 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-400 text-xs font-semibold inline-flex items-center justify-center gap-2"
             >
               <PhoneOff className="w-4 h-4" />
               {bn ? 'কল শেষ করুন' : 'End Call'}
@@ -347,19 +347,19 @@ export const CallModal: React.FC<CallModalProps> = ({
 
         {mode === 'summary' && (
           <div className="space-y-4 text-center">
-            <p className="text-sm font-bold text-[#0F172A]">
+            <p className="text-sm font-bold text-[#F5F5F5]">
               {bn ? 'কল শেষ হয়েছে' : 'Call Ended'}
             </p>
-            <div className="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 space-y-2 text-xs">
+            <div className="rounded-2xl bg-[#111114] border border-[#26262B] p-4 space-y-2 text-xs">
               <div className="flex items-center justify-between">
-                <span className="text-[#64748B]">{bn ? 'মোট সময়' : 'Duration'}</span>
+                <span className="text-[#A1A1AA]">{bn ? 'মোট সময়' : 'Duration'}</span>
                 <span className="font-mono font-bold tabular-nums">
                   {formatDuration(summary?.durationSeconds ?? 0)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#64748B]">{bn ? 'কাটা পয়েন্ট' : 'Points deducted'}</span>
-                <span className="font-mono font-bold text-[#1D4ED8] tabular-nums">
+                <span className="text-[#A1A1AA]">{bn ? 'কাটা পয়েন্ট' : 'Points deducted'}</span>
+                <span className="font-mono font-bold text-[#D4AF37] tabular-nums">
                   {summary?.pointsCharged ?? 0} pts
                 </span>
               </div>
@@ -367,7 +367,7 @@ export const CallModal: React.FC<CallModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-full h-11 rounded-xl bg-[#1D4ED8] text-white text-xs font-semibold hover:bg-[#1E40AF]"
+              className="w-full h-11 rounded-xl bg-[#D4AF37] text-[#0B0B0D] text-xs font-semibold hover:bg-[#E8C158]"
             >
               {bn ? 'ঠিক আছে' : 'Done'}
             </button>

@@ -90,22 +90,22 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0F172A]/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl border border-[#E2E8F0] shadow-2xl max-h-[88vh] flex flex-col overflow-hidden"
+        className="w-full sm:max-w-lg bg-[#171719] rounded-t-3xl sm:rounded-2xl border border-[#26262B] shadow-2xl max-h-[88vh] flex flex-col overflow-hidden"
       >
-        <div className="px-5 py-4 border-b border-[#F1F5F9] flex items-center justify-between">
-          <h3 className="text-sm font-bold text-[#0F172A]">
+        <div className="px-5 py-4 border-b border-[#26262B] flex items-center justify-between">
+          <h3 className="text-sm font-bold text-[#F5F5F5]">
             {bn ? 'ব্যবহারকারীর প্রোফাইল' : 'User Profile'}
           </h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-[#64748B] hover:bg-[#F1F5F9]"
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-[#A1A1AA] hover:bg-[#0B0B0D]"
           >
             <X className="w-4.5 h-4.5" />
           </button>
@@ -113,7 +113,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {loading || !profile ? (
-            <p className="text-xs text-[#64748B] text-center py-8">{bn ? 'লোড হচ্ছে...' : 'Loading profile...'}</p>
+            <p className="text-xs text-[#A1A1AA] text-center py-8">{bn ? 'লোড হচ্ছে...' : 'Loading profile...'}</p>
           ) : (
             <>
               {/* Public info ONLY — never displays balance, phone, or payment info */}
@@ -123,16 +123,16 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     src={profile.avatarUrl}
                     alt={profile.name}
                     referrerPolicy="no-referrer"
-                    className="w-16 h-16 rounded-2xl object-cover shrink-0 border border-[#E2E8F0]"
+                    className="w-16 h-16 rounded-2xl object-cover shrink-0 border border-[#26262B]"
                   />
                 ) : (
-                  <div className="w-16 h-16 rounded-2xl bg-[#1D4ED8] text-white flex items-center justify-center text-lg font-bold shrink-0">
+                  <div className="w-16 h-16 rounded-2xl bg-[#D4AF37] text-[#0B0B0D] flex items-center justify-center text-lg font-bold shrink-0">
                     {initials}
                   </div>
                 )}
                 <div className="min-w-0 space-y-1">
-                  <h2 className="text-lg font-bold text-[#0F172A] truncate">{profile.name}</h2>
-                  <p className="text-xs text-[#475569] leading-relaxed">
+                  <h2 className="text-lg font-bold text-[#F5F5F5] truncate">{profile.name}</h2>
+                  <p className="text-xs text-[#A1A1AA] leading-relaxed">
                     {profile.bio || (bn ? 'কোনো পরিচিতি যোগ করা হয়নি।' : 'No bio added yet.')}
                   </p>
                 </div>
@@ -148,7 +148,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         onMessage(profile);
                         onClose();
                       }}
-                      className="h-10 rounded-xl bg-[#1D4ED8] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#1E40AF] disabled:opacity-50"
+                      className="h-10 rounded-xl bg-[#D4AF37] text-[#0B0B0D] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#E8C158] disabled:opacity-50"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
                       {bn ? 'মেসেজ' : 'Message'}
@@ -160,7 +160,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         onStartCall(profile, 'audio');
                         onClose();
                       }}
-                      className="h-10 rounded-xl bg-[#059669] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#047857] disabled:opacity-50"
+                      className="h-10 rounded-xl bg-[#D4AF37] text-[#0B0B0D] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#E8C158] disabled:opacity-50"
                     >
                       <Phone className="w-3.5 h-3.5" />
                       {bn ? 'অডিও' : 'Audio'}
@@ -172,7 +172,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         onStartCall(profile, 'video');
                         onClose();
                       }}
-                      className="h-10 rounded-xl border border-[#CBD5E1] text-[#0F172A] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#F8FAFC] disabled:opacity-50"
+                      className="h-10 rounded-xl border border-[#26262B] text-[#F5F5F5] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#111114] disabled:opacity-50"
                     >
                       <Video className="w-3.5 h-3.5" />
                       {bn ? 'ভিডিও' : 'Video'}
@@ -183,7 +183,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     <button
                       type="button"
                       onClick={handleToggleBlock}
-                      className="flex-1 h-9 rounded-xl border border-[#E2E8F0] text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC] inline-flex items-center justify-center gap-1.5"
+                      className="flex-1 h-9 rounded-xl border border-[#26262B] text-xs font-semibold text-[#D4D4D8] hover:bg-[#111114] inline-flex items-center justify-center gap-1.5"
                     >
                       <Ban className="w-3.5 h-3.5" />
                       {blockedByMe ? (bn ? 'আনব্লক' : 'Unblock') : (bn ? 'ব্লক' : 'Block')}
@@ -191,7 +191,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setReportOpen((v) => !v)}
-                      className="flex-1 h-9 rounded-xl border border-rose-200 text-xs font-semibold text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center gap-1.5"
+                      className="flex-1 h-9 rounded-xl border border-rose-500/30 text-xs font-semibold text-rose-400 hover:bg-rose-500/10 inline-flex items-center justify-center gap-1.5"
                     >
                       <Flag className="w-3.5 h-3.5" />
                       {bn ? 'রিপোর্ট' : 'Report'}
@@ -206,9 +206,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         value={reportReason}
                         onChange={(e) => setReportReason(e.target.value)}
                         placeholder={bn ? 'রিপোর্টের কারণ...' : 'Reason for report...'}
-                        className="flex-1 h-9 px-3 rounded-lg border border-rose-200 text-xs"
+                        className="flex-1 h-9 px-3 rounded-lg border border-rose-500/30 text-xs"
                       />
-                      <button type="submit" className="px-3 h-9 rounded-lg bg-rose-600 text-white text-xs font-semibold">
+                      <button type="submit" className="px-3 h-9 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-400 text-xs font-semibold">
                         {bn ? 'পাঠান' : 'Send'}
                       </button>
                     </form>
@@ -216,26 +216,26 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
               )}
 
-              <div className="space-y-3 pt-2 border-t border-[#F1F5F9]">
-                <h4 className="text-xs font-bold text-[#64748B]">
+              <div className="space-y-3 pt-2 border-t border-[#26262B]">
+                <h4 className="text-xs font-bold text-[#A1A1AA]">
                   {bn ? `পোস্ট (${posts.length})` : `Posts (${posts.length})`}
                 </h4>
                 {posts.length === 0 ? (
-                  <p className="text-xs text-[#64748B] text-center py-6">
+                  <p className="text-xs text-[#A1A1AA] text-center py-6">
                     {bn ? 'এখনো কোনো পোস্ট নেই।' : 'No posts yet.'}
                   </p>
                 ) : (
                   posts.map((p) => (
-                    <article key={p.id} className="pb-4 border-b border-[#F1F5F9] last:border-0 space-y-2 text-xs">
-                      <p className="text-[11px] text-[#64748B]">{formatDateTime(p.createdAt, lang)}</p>
-                      {p.content && <p className="text-[#0F172A] whitespace-pre-line leading-relaxed">{p.content}</p>}
+                    <article key={p.id} className="pb-4 border-b border-[#26262B] last:border-0 space-y-2 text-xs">
+                      <p className="text-[11px] text-[#A1A1AA]">{formatDateTime(p.createdAt, lang)}</p>
+                      {p.content && <p className="text-[#F5F5F5] whitespace-pre-line leading-relaxed">{p.content}</p>}
                       {p.mediaType === 'image' && p.mediaDataUrl && (
                         <img
                           src={p.mediaDataUrl}
                           alt={p.authorName}
                           loading="lazy"
                           referrerPolicy="no-referrer"
-                          className="w-full max-h-64 object-cover rounded-2xl border border-[#E2E8F0]"
+                          className="w-full max-h-64 object-cover rounded-2xl border border-[#26262B]"
                         />
                       )}
                       {p.mediaType === 'video' && p.mediaDataUrl && (

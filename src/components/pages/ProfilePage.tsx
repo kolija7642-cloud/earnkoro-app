@@ -202,7 +202,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   return (
     <div className="space-y-6 ek-page-enter">
       {/* Header Card */}
-      <section className="bg-white rounded-3xl border border-[#E2E8F0] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+      <section className="bg-[#171719] rounded-2xl border border-[#26262B] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
         <div className="flex items-center gap-4 min-w-0">
           <div className="relative shrink-0">
             {user.avatarUrl ? (
@@ -210,10 +210,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 src={user.avatarUrl}
                 alt={user.name}
                 referrerPolicy="no-referrer"
-                className="w-16 h-16 rounded-2xl object-cover border border-[#E2E8F0]"
+                className="w-16 h-16 rounded-2xl object-cover border border-[#D4AF37]/40"
               />
             ) : (
-              <div className="w-16 h-16 rounded-2xl bg-[#1D4ED8] text-white flex items-center justify-center text-xl font-bold">
+              <div className="w-16 h-16 rounded-2xl bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[#D4AF37] flex items-center justify-center text-xl font-bold">
                 {initials}
               </div>
             )}
@@ -229,19 +229,19 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               disabled={savingMedia}
               onClick={() => avatarInputRef.current?.click()}
               aria-label={bn ? 'ছবি পরিবর্তন করুন' : 'Change profile photo'}
-              className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-[#059669] hover:bg-[#047857] text-white flex items-center justify-center shadow border-2 border-white disabled:opacity-60"
+              className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] flex items-center justify-center shadow border-2 border-[#171719] disabled:opacity-60"
             >
               <Camera className="w-3.5 h-3.5" />
             </button>
           </div>
           <div className="min-w-0">
-            <h1 className="text-xl font-bold text-[#0F172A] truncate">{user.name}</h1>
-            <p className="text-xs text-[#64748B] font-mono mt-0.5 truncate">{user.mobileDisplay}</p>
-            <p className="text-[11px] text-[#059669] font-semibold mt-0.5 capitalize">
+            <h1 className="text-xl font-bold text-[#F5F5F5] break-words">{user.name}</h1>
+            <p className="text-xs text-[#A1A1AA] font-mono mt-0.5 break-all">{user.mobileDisplay}</p>
+            <p className="text-[11px] text-[#D4AF37] font-semibold mt-0.5 capitalize">
               {user.role} · {user.city}
             </p>
             {user.bio && (
-              <p className="text-xs text-[#475569] mt-1 line-clamp-2">{user.bio}</p>
+              <p className="text-xs text-[#D4D4D8] mt-1 line-clamp-2">{user.bio}</p>
             )}
           </div>
         </div>
@@ -250,14 +250,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           <button
             type="button"
             onClick={onToggleLang}
-            className="h-10 px-3.5 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#334155] hover:border-[#1D4ED8]"
+            className="h-10 px-3.5 rounded-xl border border-[#26262B] bg-[#111114] text-xs font-semibold text-[#F5F5F5] hover:border-[#D4AF37] hover:text-[#D4AF37] transition-colors"
           >
             {bn ? 'English' : 'বাংলা'}
           </button>
           <button
             type="button"
             onClick={onOpenDownload}
-            className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-[#059669] text-white text-xs font-semibold hover:bg-[#047857]"
+            className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] text-xs font-bold transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
             {bn ? 'অ্যাপ' : 'App'}
@@ -265,7 +265,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           <button
             type="button"
             onClick={() => void onSignOut()}
-            className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-rose-700 hover:bg-rose-50"
+            className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border border-rose-500/35 bg-rose-500/10 text-xs font-semibold text-rose-400 hover:bg-rose-500/20 transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
             {bn ? 'লগআউট' : 'Sign out'}
@@ -277,12 +277,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <form
           onSubmit={handleSaveBio}
-          className="lg:col-span-5 bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-3"
+          className="lg:col-span-5 bg-[#171719] rounded-2xl border border-[#26262B] p-6 space-y-3"
         >
-          <h2 className="text-base font-bold text-[#0F172A]">
+          <h2 className="text-base font-bold text-[#F5F5F5]">
             {bn ? 'পাবলিক বায়ো' : 'Public Bio'}
           </h2>
-          <p className="text-[11px] text-[#64748B]">
+          <p className="text-[11px] text-[#A1A1AA] leading-relaxed">
             {bn
               ? 'অন্যান্য সদস্যরা শুধু আপনার নাম, ছবি, বায়ো ও পোস্ট দেখতে পাবেন। আপনার ব্যালেন্স বা ফোন নম্বর গোপন থাকবে।'
               : 'Other members only see your name, photo, bio, and posts. Your balance and mobile number stay private.'}
@@ -293,43 +293,43 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             value={bioInput}
             onChange={(e) => setBioInput(e.target.value)}
             placeholder={bn ? 'নিজের সম্পর্কে সংক্ষেপে লিখুন...' : 'Write a short bio...'}
-            className="w-full p-3 rounded-xl border border-[#CBD5E1] text-xs focus:outline-none focus:border-[#1D4ED8]"
+            className="w-full p-3 rounded-xl bg-[#111114] border border-[#26262B] text-xs text-[#F5F5F5] placeholder-[#71717A] focus:outline-none focus:border-[#D4AF37]"
           />
           <button
             type="submit"
             disabled={savingMedia}
-            className="w-full h-10 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-semibold disabled:opacity-60"
+            className="w-full h-10 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] text-xs font-bold disabled:opacity-60 transition-colors"
           >
             {savingMedia ? (bn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : bn ? 'বায়ো সংরক্ষণ করুন' : 'Save Bio'}
           </button>
         </form>
 
-        <section className="lg:col-span-7 bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-4">
+        <section className="lg:col-span-7 bg-[#171719] rounded-2xl border border-[#26262B] p-6 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-[#0F172A]">
+            <h2 className="text-base font-bold text-[#F5F5F5]">
               {bn ? `আমার পোস্ট (${myPosts.length})` : `My Posts (${myPosts.length})`}
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('home')}
-              className="text-xs font-semibold text-[#1D4ED8] hover:underline"
+              className="text-xs font-semibold text-[#D4AF37] hover:underline"
             >
               {bn ? 'নতুন পোস্ট' : 'New post'}
             </button>
           </div>
           {myPosts.length === 0 ? (
-            <p className="text-xs text-[#64748B] py-4 text-center">
+            <p className="text-xs text-[#A1A1AA] py-4 text-center">
               {bn ? 'আপনি এখনো কোনো পোস্ট করেননি।' : "You haven't posted anything yet."}
             </p>
           ) : (
-            <div className="divide-y divide-[#F1F5F9] max-h-72 overflow-y-auto">
+            <div className="divide-y divide-[#26262B] max-h-72 overflow-y-auto">
               {myPosts.map((p) => (
                 <div key={p.id} className="py-3 flex items-start justify-between gap-3 text-xs">
                   <div className="min-w-0 space-y-1">
-                    <p className="text-[11px] text-[#64748B]">
+                    <p className="text-[11px] text-[#A1A1AA]">
                       {formatDateTime(p.createdAt, lang)} · {p.likesCount} likes · {p.commentsCount} comments
                     </p>
-                    <p className="text-[#0F172A] line-clamp-2 break-words">
+                    <p className="text-[#F5F5F5] line-clamp-2 break-words">
                       {p.content || (p.mediaType === 'image' ? 'Image post' : 'Video post')}
                     </p>
                   </div>
@@ -337,7 +337,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     type="button"
                     onClick={() => handleDeleteOwnPost(p.id)}
                     aria-label="Delete post"
-                    className="w-8 h-8 rounded-lg flex items-center justify-center text-[#94A3B8] hover:bg-rose-50 hover:text-rose-600 shrink-0"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-[#A1A1AA] hover:bg-rose-500/15 hover:text-rose-400 shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -349,14 +349,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       </div>
 
       {/* Agent & Referral Dashboard */}
-      <section className="bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-5">
+      <section className="bg-[#171719] rounded-2xl border border-[#26262B] p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-bold text-[#0F172A] flex items-center gap-2">
-              <Users className="w-4.5 h-4.5 text-[#1D4ED8]" />
+            <h2 className="text-base font-bold text-[#F5F5F5] flex items-center gap-2">
+              <Users className="w-4.5 h-4.5 text-[#D4AF37]" />
               {bn ? 'এজেন্ট ও রেফারেল ড্যাশবোর্ড' : 'Agent & Referral Dashboard'}
             </h2>
-            <p className="text-xs text-[#64748B] mt-0.5">
+            <p className="text-xs text-[#A1A1AA] mt-0.5">
               {bn
                 ? `যাচাইকৃত আয়ের উপর ${agent?.agentSharePct ?? 5}% কমিশন। শুধুমাত্র রেজিস্ট্রেশনে কোনো পেমেন্ট নেই।`
                 : `Earn ${agent?.agentSharePct ?? 5}% commission from eligible verified revenue only. No payment for registration alone.`}
@@ -364,21 +364,21 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           </div>
           <div className="flex items-center gap-4 text-xs font-mono tabular-nums">
             <div>
-              <span className="text-[#64748B] font-sans mr-1.5">{bn ? 'রেফার:' : 'Referrals:'}</span>
-              <span className="font-bold text-[#0F172A]">{agent?.referralCount ?? 0}</span>
+              <span className="text-[#A1A1AA] font-sans mr-1.5">{bn ? 'রেফার:' : 'Referrals:'}</span>
+              <span className="font-bold text-[#F5F5F5]">{agent?.referralCount ?? 0}</span>
             </div>
             <div>
-              <span className="text-[#64748B] font-sans mr-1.5">{bn ? 'কমিশন:' : 'Commission:'}</span>
-              <span className="font-bold text-[#059669]">{formatBdt(agent?.totalCommissionBdt ?? 0)}</span>
+              <span className="text-[#A1A1AA] font-sans mr-1.5">{bn ? 'কমিশন:' : 'Commission:'}</span>
+              <span className="font-bold text-[#D4AF37]">{formatBdt(agent?.totalCommissionBdt ?? 0)}</span>
             </div>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 flex items-center justify-between gap-2">
+          <div className="rounded-xl bg-[#111114] border border-[#26262B] p-3.5 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-[11px] text-[#64748B]">{bn ? 'রেফারেল কোড' : 'Referral Code'}</p>
-              <p className="font-mono font-bold text-sm text-[#1D4ED8]">{user.referralCode}</p>
+              <p className="text-[11px] text-[#A1A1AA]">{bn ? 'রেফারেল কোড' : 'Referral Code'}</p>
+              <p className="font-mono font-bold text-sm text-[#D4AF37] break-all">{user.referralCode}</p>
             </div>
             <button
               type="button"
@@ -387,17 +387,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 setCopiedCode(true);
                 window.setTimeout(() => setCopiedCode(false), 1600);
               }}
-              className="inline-flex items-center gap-1 px-3 h-9 rounded-lg bg-[#1D4ED8] text-white text-xs font-semibold shrink-0"
+              className="inline-flex items-center gap-1 px-3 h-9 rounded-lg bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] text-xs font-bold shrink-0"
             >
               {copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               {copiedCode ? (bn ? 'কপি' : 'Copied') : (bn ? 'কপি' : 'Copy')}
             </button>
           </div>
 
-          <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 flex items-center justify-between gap-2">
+          <div className="rounded-xl bg-[#111114] border border-[#26262B] p-3.5 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-[11px] text-[#64748B]">{bn ? 'রেফারেল লিংক' : 'Referral Link'}</p>
-              <p className="font-mono text-xs text-[#334155] truncate">
+              <p className="text-[11px] text-[#A1A1AA]">{bn ? 'রেফারেল লিংক' : 'Referral Link'}</p>
+              <p className="font-mono text-xs text-[#D4D4D8] truncate">
                 {agent?.referralLink || `${window.location.origin}/?ref=${user.referralCode}`}
               </p>
             </div>
@@ -409,7 +409,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 setCopiedLink(true);
                 window.setTimeout(() => setCopiedLink(false), 1600);
               }}
-              className="inline-flex items-center gap-1 px-3 h-9 rounded-lg bg-[#059669] text-white text-xs font-semibold shrink-0"
+              className="inline-flex items-center gap-1 px-3 h-9 rounded-lg bg-[#1E1E22] border border-[#D4AF37]/40 text-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#0B0B0D] text-xs font-bold shrink-0 transition-colors"
             >
               {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               {copiedLink ? (bn ? 'কপি' : 'Copied') : (bn ? 'লিংক' : 'Copy Link')}
@@ -418,24 +418,24 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         </div>
 
         {agent && agent.commissions.length > 0 ? (
-          <div className="divide-y divide-[#F1F5F9] text-xs">
+          <div className="divide-y divide-[#26262B] text-xs">
             {agent.commissions.slice(0, 6).map((c) => (
               <div key={c.id} className="py-2.5 flex items-center justify-between gap-3">
                 <div>
-                  <p className="font-semibold text-[#0F172A] capitalize">
+                  <p className="font-semibold text-[#F5F5F5] capitalize">
                     {c.sourceType} · {c.commissionPct}%
                   </p>
-                  <p className="text-[11px] text-[#64748B]">{formatDateTime(c.createdAt, lang)}</p>
+                  <p className="text-[11px] text-[#A1A1AA]">{formatDateTime(c.createdAt, lang)}</p>
                 </div>
                 <div className="text-right font-mono tabular-nums">
-                  <p className="font-bold text-[#059669]">+{formatBdt(c.commissionBdt)}</p>
-                  <p className="text-[10px] text-[#64748B] capitalize">{c.status}</p>
+                  <p className="font-bold text-[#D4AF37]">+{formatBdt(c.commissionBdt)}</p>
+                  <p className="text-[10px] text-[#A1A1AA] capitalize">{c.status}</p>
                 </div>
               </div>
             ))}
           </div>
         ) : (
-          <p className="text-xs text-[#64748B]">
+          <p className="text-xs text-[#A1A1AA]">
             {bn
               ? 'এখনো কোনো যাচাইকৃত কমিশন নেই। সেলফ-রেফারেল ও ডুপ্লিকেট অ্যাকাউন্ট নিষিদ্ধ।'
               : 'No verified commissions yet. Self-referrals and duplicate accounts are blocked automatically.'}
@@ -445,12 +445,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Account Details */}
-        <section className="lg:col-span-6 bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-4">
+        <section className="lg:col-span-6 bg-[#171719] rounded-2xl border border-[#26262B] p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-[#0F172A]">
+            <h3 className="text-base font-bold text-[#F5F5F5]">
               {bn ? 'অ্যাকাউন্ট তথ্য' : 'Account Details'}
             </h3>
-            <Smartphone className="w-4 h-4 text-[#1D4ED8]" />
+            <Smartphone className="w-4 h-4 text-[#D4AF37]" />
           </div>
           <form onSubmit={handleSaveProfile} className="space-y-3">
             <input
@@ -458,7 +458,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
               placeholder={bn ? 'আপনার নাম' : 'Full name'}
-              className="w-full h-11 px-3.5 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#1D4ED8]"
+              className="w-full h-11 px-3.5 rounded-xl bg-[#111114] border border-[#26262B] text-sm text-[#F5F5F5] placeholder-[#71717A] focus:outline-none focus:border-[#D4AF37]"
             />
             <input
               type="tel"
@@ -466,36 +466,36 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               value={phoneInput}
               onChange={(e) => setPhoneInput(e.target.value.replace(/\D/g, ''))}
               placeholder="01XXXXXXXXX"
-              className="w-full h-11 px-3.5 rounded-xl border border-[#CBD5E1] font-mono text-sm focus:outline-none focus:border-[#1D4ED8]"
+              className="w-full h-11 px-3.5 rounded-xl bg-[#111114] border border-[#26262B] text-[#F5F5F5] placeholder-[#71717A] font-mono text-sm focus:outline-none focus:border-[#D4AF37]"
             />
             <select
               value={cityInput}
               onChange={(e) => setCityInput(e.target.value)}
-              className="w-full h-11 px-3 rounded-xl border border-[#CBD5E1] text-sm bg-white focus:outline-none focus:border-[#1D4ED8]"
+              className="w-full h-11 px-3 rounded-xl bg-[#111114] border border-[#26262B] text-sm text-[#F5F5F5] focus:outline-none focus:border-[#D4AF37]"
             >
               {BD_CITIES.map((c) => (
-                <option key={c} value={c}>{c}</option>
+                <option key={c} value={c} className="bg-[#171719] text-[#F5F5F5]">{c}</option>
               ))}
             </select>
             <button
               type="submit"
               disabled={saving}
-              className="w-full h-11 rounded-xl bg-[#1D4ED8] text-white text-sm font-semibold hover:bg-[#1E40AF] disabled:opacity-60"
+              className="w-full h-11 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] text-sm font-bold disabled:opacity-60 transition-colors"
             >
               {saving ? (bn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : bn ? 'সংরক্ষণ করুন' : 'Save Changes'}
             </button>
           </form>
-          <p className="text-[11px] font-mono text-[#64748B] flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#059669]" />
+          <p className="text-[11px] font-mono text-[#A1A1AA] flex items-center gap-1.5 break-all">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
             Device: {user.deviceId}
           </p>
         </section>
 
         {/* Security & Quick Links */}
         <section className="lg:col-span-6 space-y-5">
-          <div className="bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-4">
-            <h3 className="text-base font-bold text-[#0F172A] flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-[#059669]" />
+          <div className="bg-[#171719] rounded-2xl border border-[#26262B] p-6 space-y-4">
+            <h3 className="text-base font-bold text-[#F5F5F5] flex items-center gap-2">
+              <KeyRound className="w-4 h-4 text-[#D4AF37]" />
               {bn ? 'পাসওয়ার্ড পরিবর্তন' : 'Change Password'}
             </h3>
             <form onSubmit={handleChangePassword} className="space-y-3">
@@ -504,62 +504,62 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder={bn ? 'বর্তমান পাসওয়ার্ড' : 'Current password'}
-                className="w-full h-11 px-3.5 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#1D4ED8]"
+                className="w-full h-11 px-3.5 rounded-xl bg-[#111114] border border-[#26262B] text-sm text-[#F5F5F5] placeholder-[#71717A] focus:outline-none focus:border-[#D4AF37]"
               />
               <input
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder={bn ? 'নতুন পাসওয়ার্ড (সর্বনিম্ন ৬ অক্ষর)' : 'New password (min 6 chars)'}
-                className="w-full h-11 px-3.5 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#1D4ED8]"
+                className="w-full h-11 px-3.5 rounded-xl bg-[#111114] border border-[#26262B] text-sm text-[#F5F5F5] placeholder-[#71717A] focus:outline-none focus:border-[#D4AF37]"
               />
               {passMsg && (
-                <p className={`text-xs font-semibold ${passMsg.kind === 'ok' ? 'text-[#059669]' : 'text-rose-600'}`}>
+                <p className={`text-xs font-semibold ${passMsg.kind === 'ok' ? 'text-emerald-400' : 'text-rose-400'}`}>
                   {passMsg.text}
                 </p>
               )}
               <button
                 type="submit"
-                className="w-full h-11 rounded-xl bg-[#059669] text-white text-sm font-semibold hover:bg-[#047857]"
+                className="w-full h-11 rounded-xl bg-[#111114] hover:bg-[#D4AF37] border border-[#D4AF37]/50 text-[#D4AF37] hover:text-[#0B0B0D] text-sm font-bold transition-colors"
               >
                 {bn ? 'পাসওয়ার্ড আপডেট করুন' : 'Update Password'}
               </button>
             </form>
           </div>
 
-          <div className="bg-white rounded-3xl border border-[#E2E8F0] divide-y divide-[#F1F5F9]">
+          <div className="bg-[#171719] rounded-2xl border border-[#26262B] divide-y divide-[#26262B]">
             <button
               type="button"
               onClick={() => onNavigate('adda')}
-              className="w-full px-6 py-4 flex items-center justify-between text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC] rounded-t-3xl"
+              className="w-full px-6 py-4 flex items-center justify-between text-sm font-semibold text-[#F5F5F5] hover:bg-[#1E1E22] rounded-t-2xl transition-colors"
             >
               <span className="inline-flex items-center gap-2.5">
-                <Radio className="w-4 h-4 text-[#059669]" />
+                <Radio className="w-4 h-4 text-[#D4AF37]" />
                 {bn ? 'পাবলিক আড্ডা রুম' : 'Public Adda Room'}
               </span>
-              <span className="text-xs text-[#64748B]">→</span>
+              <span className="text-xs text-[#D4AF37]">→</span>
             </button>
             <button
               type="button"
               onClick={() => onNavigate('terms')}
-              className="w-full px-6 py-4 flex items-center justify-between text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
+              className="w-full px-6 py-4 flex items-center justify-between text-sm font-semibold text-[#F5F5F5] hover:bg-[#1E1E22] transition-colors"
             >
               <span className="inline-flex items-center gap-2.5">
-                <FileText className="w-4 h-4 text-[#1D4ED8]" />
+                <FileText className="w-4 h-4 text-[#D4AF37]" />
                 {bn ? 'শর্তাবলি (Terms of Service)' : 'Terms of Service'}
               </span>
-              <span className="text-xs text-[#64748B]">→</span>
+              <span className="text-xs text-[#D4AF37]">→</span>
             </button>
             <button
               type="button"
               onClick={() => onNavigate('privacy')}
-              className="w-full px-6 py-4 flex items-center justify-between text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC] rounded-b-3xl"
+              className="w-full px-6 py-4 flex items-center justify-between text-sm font-semibold text-[#F5F5F5] hover:bg-[#1E1E22] rounded-b-2xl transition-colors"
             >
               <span className="inline-flex items-center gap-2.5">
-                <ShieldCheck className="w-4 h-4 text-[#059669]" />
+                <ShieldCheck className="w-4 h-4 text-[#D4AF37]" />
                 {bn ? 'প্রাইভেসি পলিসি (Privacy Policy)' : 'Privacy Policy'}
               </span>
-              <span className="text-xs text-[#64748B]">→</span>
+              <span className="text-xs text-[#D4AF37]">→</span>
             </button>
           </div>
         </section>

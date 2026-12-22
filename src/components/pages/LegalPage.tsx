@@ -17,17 +17,17 @@ export const LegalPage: React.FC<LegalPageProps> = ({ lang, onNavigate }) => {
           type="button"
           onClick={() => onNavigate('profile')}
           aria-label="Back"
-          className="w-10 h-10 rounded-xl border border-[#E2E8F0] bg-white flex items-center justify-center text-[#334155]"
+          className="w-10 h-10 rounded-xl border border-[#26262B] bg-[#171719] flex items-center justify-center text-[#F5F5F5] hover:border-[#D4AF37] hover:text-[#D4AF37] transition-colors shrink-0"
         >
           <ArrowLeft className="w-4.5 h-4.5" />
         </button>
-        <h1 className="text-2xl font-bold text-[#0F172A]">
+        <h1 className="text-2xl font-bold text-[#F5F5F5]">
           {bn ? 'প্রাইভেসি পলিসি ও শর্তাবলি' : 'Privacy Policy & Terms of Service'}
         </h1>
       </div>
 
-      <section className="bg-white rounded-3xl border border-[#E2E8F0] p-6 sm:p-8 space-y-4 text-sm text-[#334155] leading-relaxed">
-        <h2 className="text-base font-bold text-[#0F172A]">
+      <section className="bg-[#171719] rounded-2xl border border-[#26262B] p-6 sm:p-8 space-y-4 text-sm text-[#D4D4D8] leading-relaxed">
+        <h2 className="text-base font-bold text-[#F5F5F5]">
           {bn ? '১. শর্তাবলি ও ন্যায্য ব্যবহার' : '1. Terms of Use & Fair Play'}
         </h2>
         <ul className="space-y-2 list-disc pl-5 text-xs sm:text-sm">
@@ -64,8 +64,8 @@ export const LegalPage: React.FC<LegalPageProps> = ({ lang, onNavigate }) => {
         </ul>
       </section>
 
-      <section className="bg-white rounded-3xl border border-[#E2E8F0] p-6 sm:p-8 space-y-4 text-sm text-[#334155] leading-relaxed">
-        <h2 className="text-base font-bold text-[#0F172A]">
+      <section className="bg-[#171719] rounded-2xl border border-[#26262B] p-6 sm:p-8 space-y-4 text-sm text-[#D4D4D8] leading-relaxed">
+        <h2 className="text-base font-bold text-[#F5F5F5]">
           {bn ? '২. প্রাইভেসি পলিসি' : '2. Privacy Policy'}
         </h2>
         <ul className="space-y-2 list-disc pl-5 text-xs sm:text-sm">
