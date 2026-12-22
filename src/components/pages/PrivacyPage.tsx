@@ -1,85 +1,133 @@
 import React from 'react';
-import { ArrowLeft, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Mail, ShieldCheck } from 'lucide-react';
 
 interface PrivacyPageProps {
   onBack: () => void;
   onNavigatePath: (path: '/terms' | '/privacy' | '/') => void;
 }
 
-const SECTIONS: { number: string; title: string; body: string[]; bullets?: string[] }[] = [
+const CONTACT_EMAIL = 'support@earnkoro-app.vercel.app';
+const WEBSITE_URL = 'https://earnkoro-app.vercel.app';
+
+interface PrivacySection {
+  number: string;
+  title: string;
+  body: React.ReactNode[];
+  bullets?: string[];
+  afterBullets?: React.ReactNode[];
+}
+
+const EmailLink: React.FC = () => (
+  <a
+    href={`mailto:${CONTACT_EMAIL}`}
+    className="text-[#D4AF37] font-medium hover:underline break-all"
+  >
+    {CONTACT_EMAIL}
+  </a>
+);
+
+const WebsiteLink: React.FC = () => (
+  <a
+    href={WEBSITE_URL}
+    target="_blank"
+    rel="noopener noreferrer"
+    className="inline-flex items-center gap-1 text-[#D4AF37] font-medium hover:underline break-all"
+  >
+    {WEBSITE_URL}
+    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+  </a>
+);
+
+const SECTIONS: PrivacySection[] = [
   {
     number: '1.',
-    title: 'What Data We Collect',
+    title: 'Information We Collect',
     body: [
-      'When you register for and use EarnKoro, we collect only the information needed to operate our rewards platform reliably:',
-    ],
-    bullets: [
-      'Name and account profile details.',
-      'Email address (and mobile number used for account access or withdrawals).',
-      'Device information (such as browser type, operating system, and device identifier).',
-      'IP address for security, regional survey matching, and fraud prevention.',
-      'Survey answers and completion status provided while participating in partner surveys.',
+      'We collect: name, email address, IP address, device ID, device information, and usage data when you use EarnKoro and complete offers or surveys.',
     ],
   },
   {
     number: '2.',
-    title: 'How We Use Your Data',
-    body: ['We use collected information strictly for legitimate platform operations:'],
-    bullets: [
-      'To create, verify, and manage your EarnKoro account.',
-      'To track earned Coins, survey completions, and transaction history.',
-      'To detect and prevent fraud, VPN use, duplicate accounts, and automated bots.',
-      'To process and confirm withdrawals via bKash, Nagad, or Rocket.',
-    ],
+    title: 'How We Use Your Information',
+    body: ['To provide rewards, prevent fraud, improve our service, and comply with legal obligations.'],
   },
   {
     number: '3.',
-    title: 'Cookies',
+    title: 'Third-Party Partners',
     body: [
-      'EarnKoro uses essential cookies to keep users securely logged in, maintain session security, and remember basic preferences such as language selection. Disabling cookies in your browser may prevent you from staying signed in or completing certain tasks.',
+      'We work with third-party survey and offerwall partners including TheoremReach, BitLabs, and others. These partners may collect your IP address, device ID, and survey responses to provide surveys and prevent fraud. Please review their privacy policies as well.',
     ],
   },
   {
     number: '4.',
-    title: 'Third-Party Sharing (TheoremReach)',
-    body: [
-      'We share necessary data (such as a user identifier, device/IP signals, and eligibility info) with our survey partner, TheoremReach, so they can display relevant surveys and credit Coins accurately upon verified completion.',
-      'We do not sell your personal user data to third parties or data brokers.',
-    ],
+    title: 'Cookies',
+    body: ['We use cookies and similar technologies to keep you logged in and to analyze usage.'],
   },
   {
     number: '5.',
-    title: 'Data Security',
-    body: [
-      'We implement technical and organizational safeguards—including encrypted password hashing, secure session cookies, and access controls—to protect your data. However, no method of online transmission or electronic storage is 100% secure, and we cannot guarantee absolute security.',
+    title: 'GDPR - Your Rights (EU/EEA/UK Users)',
+    body: ['If you are in the EU/EEA/UK, you have the right to:'],
+    bullets: [
+      'Access your personal data',
+      'Correct your personal data',
+      'Delete your personal data',
+      'Restrict or object to processing',
+      'Data portability',
+      'Withdraw consent at any time',
+    ],
+    afterBullets: [
+      <>
+        To exercise these rights, contact us at: <EmailLink />
+      </>,
     ],
   },
   {
     number: '6.',
-    title: 'Your Rights & Account Deletion',
-    body: [
-      'You have the right to access, update, or request deletion of your EarnKoro account and associated personal data. To request account deletion, please email us at kolija7642@gmail.com from your registered email or include your account details so we can verify ownership.',
+    title: 'CCPA / CPRA - Your Rights (California Users)',
+    body: ['If you are a California resident, you have the right to:'],
+    bullets: [
+      'Know what personal information we collect and share',
+      'Delete your personal information',
+      'Opt-out of the sale or sharing of your personal information',
+      'Non-discrimination for exercising your rights',
+    ],
+    afterBullets: [
+      <>
+        To submit a request, contact us at: <EmailLink />
+      </>,
+      'We do not sell your personal information for money. We may share data with survey partners to provide services.',
     ],
   },
   {
     number: '7.',
-    title: "Children's Privacy",
-    body: [
-      'EarnKoro is not directed at children under 13 years of age. We do not knowingly collect personal information from anyone under 13. If you believe a child under 13 has provided personal data to EarnKoro, please email us immediately so we can delete the information.',
-    ],
+    title: 'Data Retention',
+    body: ['We keep your data only as long as needed to provide the service or as required by law.'],
   },
   {
     number: '8.',
-    title: 'Changes to This Policy',
-    body: [
-      'We may revise this Privacy Policy occasionally to reflect changes in our features, survey partner requirements, or applicable regulations. Any updates will be published on this page with an updated effective date.',
-    ],
+    title: 'Data Security',
+    body: ['We use reasonable security measures to protect your information.'],
   },
   {
     number: '9.',
+    title: "Children's Privacy",
+    body: ['EarnKoro is not intended for users under 18 years old.'],
+  },
+  {
+    number: '10.',
+    title: 'Changes to This Policy',
+    body: ['We may update this policy. Changes will be posted on this page.'],
+  },
+  {
+    number: '11.',
     title: 'Contact Us',
     body: [
-      'If you have questions about this Privacy Policy, how your data is handled, or would like to request account deletion, please contact us at kolija7642@gmail.com.',
+      <>
+        If you have any questions, contact us at: <EmailLink />
+      </>,
+      <>
+        Website: <WebsiteLink />
+      </>,
     ],
   },
 ];
@@ -99,10 +147,10 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onBack, onNavigatePath
           </button>
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-[#F5F5F5] tracking-tight">
-              Privacy Policy
+              Privacy Policy for EarnKoro
             </h1>
             <p className="text-xs text-[#A1A1AA] mt-0.5">
-              EarnKoro · Last updated December 2026
+              Last Updated: December 23, 2026
             </p>
           </div>
         </div>
@@ -127,7 +175,7 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onBack, onNavigatePath
         <div className="space-y-1.5">
           <h2 className="text-lg font-bold text-[#F5F5F5]">Your Privacy Matters</h2>
           <p className="text-sm text-[#D4D4D8] leading-relaxed max-w-2xl">
-            We collect only the data needed to run your EarnKoro account, prevent fraud, show surveys from TheoremReach, and process bKash / Nagad / Rocket withdrawals. We never sell your personal data.
+            We collect information to provide rewards, prevent fraud, and work with survey and offerwall partners including TheoremReach, BitLabs, and others. We do not sell your personal information for money, and we honor GDPR and CCPA / CPRA privacy rights.
           </p>
         </div>
       </section>
@@ -151,22 +199,34 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onBack, onNavigatePath
                 ))}
               </ul>
             )}
+            {sec.afterBullets && (
+              <div className="space-y-2 pt-1">
+                {sec.afterBullets.map((paragraph, i) => (
+                  <p key={i} className="text-sm text-[#D4D4D8] leading-relaxed">
+                    {paragraph}
+                  </p>
+                ))}
+              </div>
+            )}
           </section>
         ))}
 
         <section className="p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#111114] rounded-b-2xl">
-          <div>
-            <p className="text-sm font-bold text-[#F5F5F5]">Account deletion or privacy question?</p>
-            <p className="text-xs text-[#A1A1AA] mt-0.5">
-              Email us anytime to access or delete your personal data.
+          <div className="space-y-1 min-w-0">
+            <p className="text-sm font-bold text-[#F5F5F5]">Privacy questions or data requests?</p>
+            <p className="text-xs text-[#A1A1AA]">
+              Contact us anytime to exercise your GDPR or CCPA / CPRA rights.
+            </p>
+            <p className="text-xs text-[#A1A1AA] pt-0.5">
+              Website: <WebsiteLink />
             </p>
           </div>
           <a
-            href="mailto:kolija7642@gmail.com"
+            href={`mailto:${CONTACT_EMAIL}`}
             className="inline-flex items-center justify-center gap-2 px-5 h-11 rounded-xl bg-[#D4AF37] hover:bg-[#E8C158] text-[#0B0B0D] text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0"
           >
-            <Mail className="w-4 h-4" />
-            kolija7642@gmail.com
+            <Mail className="w-4 h-4 shrink-0" />
+            {CONTACT_EMAIL}
           </a>
         </section>
       </article>
