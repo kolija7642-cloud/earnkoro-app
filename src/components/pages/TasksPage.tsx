@@ -3,6 +3,8 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  ExternalLink,
+  Loader2,
   Lock,
   Play,
   ShieldAlert,
@@ -10,7 +12,13 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { api, type PartnerItem, type ServerUser, type TaskItem } from '../../lib/api';
+import {
+  api,
+  type PartnerItem,
+  type ServerUser,
+  type TaskItem,
+  type TheoremReachStatus,
+} from '../../lib/api';
 import {
   SUBMISSION_STATUS_LABEL,
   categoryLabel,
@@ -21,6 +29,7 @@ import {
 
 interface TasksPageProps {
   lang: Lang;
+  userId?: string;
   initialTab?: 'micro' | 'partners' | 'videos';
   initialCategory?: string;
   onUserUpdated: (user: ServerUser) => void;
@@ -31,6 +40,7 @@ const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 
 export const TasksPage: React.FC<TasksPageProps> = ({
   lang,
+  userId,
   initialTab = 'micro',
   initialCategory = 'all',
   onUserUpdated,
@@ -58,6 +68,11 @@ export const TasksPage: React.FC<TasksPageProps> = ({
     }[]
   >([]);
   const [partners, setPartners] = useState<PartnerItem[]>([]);
+  const [trStatus, setTrStatus] = useState<TheoremReachStatus | null>(null);
+  const [trLaunching, setTrLaunching] = useState(false);
+  const [trLaunchUrl, setTrLaunchUrl] = useState<string | null>(null);
+  const [trLaunchFetchedAt, setTrLaunchFetchedAt] = useState<number>(0);
+  const [trLaunchError, setTrLaunchError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,16 +96,18 @@ export const TasksPage: React.FC<TasksPageProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const [microRes, videoRes, partnerRes] = await Promise.all([
+      const [microRes, videoRes, partnerRes, liveTrStatus] = await Promise.all([
         api.tasks({ type: 'micro' }),
         api.tasks({ type: 'video' }),
         api.partners(),
+        api.theoremReachStatus().catch(() => null),
       ]);
       setMicroTasks(microRes.tasks);
       setAvailableCategories(microRes.availableCategories.filter((c) => c.category !== 'watch_videos'));
       setMySubmissions(microRes.mySubmissions);
       setVideoTasks(videoRes.tasks);
       setPartners(partnerRes.partners);
+      setTrStatus(liveTrStatus);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load tasks.');
     } finally {
@@ -98,9 +115,52 @@ export const TasksPage: React.FC<TasksPageProps> = ({
     }
   }, []);
 
+  const prepareTheoremReachLaunch = useCallback(
+    async (notify = false) => {
+      setTrLaunching(true);
+      setTrLaunchError('');
+      try {
+        const res = await api.launchTheoremReach(userId);
+        setTrLaunchUrl(res.launchUrl);
+        setTrLaunchFetchedAt(Date.now());
+        if (notify) {
+          onToast(
+            bn
+              ? 'TheoremReach সার্ভে লিঙ্ক প্রস্তুত হয়েছে। এখন বাটনে চাপ দিয়ে খুলুন।'
+              : 'TheoremReach survey link is ready. Tap the button to open.'
+          );
+        }
+      } catch (err) {
+        setTrLaunchUrl(null);
+        setTrLaunchError(
+          err instanceof Error
+            ? err.message
+            : bn
+              ? 'TheoremReach সার্ভে খোলা যায়নি।'
+              : 'Unable to open TheoremReach surveys.'
+        );
+      } finally {
+        setTrLaunching(false);
+      }
+    },
+    [bn, onToast, userId]
+  );
+
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  // Auto-prefetch signed TheoremReach launch link when Surveys & Offers tab is visible and configured
+  useEffect(() => {
+    const isTrConfigured = Boolean(
+      trStatus?.configured || partners.some((p) => p.id === 'theoremreach' && p.status === 'active')
+    );
+    if (tab !== 'partners' || !isTrConfigured || trLaunching || trLaunchError) return;
+    const isFresh = trLaunchUrl && Date.now() - trLaunchFetchedAt < 4 * 60 * 1000;
+    if (!isFresh) {
+      void prepareTheoremReachLaunch(false);
+    }
+  }, [tab, trStatus, partners, trLaunchUrl, trLaunchFetchedAt, trLaunching, trLaunchError, prepareTheoremReachLaunch]);
 
   useEffect(() => {
     setTab(initialTab);
@@ -458,8 +518,25 @@ export const TasksPage: React.FC<TasksPageProps> = ({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {partners.map((partner) => {
-                  const isLive = partner.status === 'active';
+                {[...partners]
+                  .sort((a, b) => (a.id === 'theoremreach' ? -1 : b.id === 'theoremreach' ? 1 : 0))
+                  .map((partner) => {
+                  const isTheoremReach = partner.id === 'theoremreach';
+                  const isLive = isTheoremReach
+                    ? Boolean(trStatus?.configured || partner.status === 'active')
+                    : partner.status === 'active';
+                  const callbackReady = isTheoremReach
+                    ? Boolean(trStatus?.callbackSecretConfigured ?? partner.callbackSecretConfigured)
+                    : isLive;
+                  const postbackHint =
+                    isTheoremReach && trStatus?.postbackUrlHint
+                      ? trStatus.postbackUrlHint
+                      : partner.postbackUrlHint || `/api/postbacks/${partner.id}`;
+                  const missingList =
+                    isTheoremReach && trStatus?.missingVars
+                      ? trStatus.missingVars
+                      : partner.missingVars || partner.requiredEnvVars;
+
                   return (
                     <article
                       key={partner.id}
@@ -493,7 +570,109 @@ export const TasksPage: React.FC<TasksPageProps> = ({
 
                       <p className="text-xs text-[#475569] leading-relaxed">{partner.notes}</p>
 
-                      {!isLive ? (
+                      {isTheoremReach ? (
+                        <div className="space-y-3">
+                          {isLive ? (
+                            <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3.5 space-y-2.5">
+                              <p className="text-xs font-semibold text-[#065F46]">
+                                {bn
+                                  ? 'THEOREMREACH_API_KEY সার্ভারে পাওয়া গেছে। সার্ভে খুলতে নিচের বাটনে চাপুন।'
+                                  : 'TheoremReach API key is configured on the server. Tap below to open surveys.'}
+                              </p>
+                              {trLaunchUrl ? (
+                                <a
+                                  href={trLaunchUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="w-full h-11 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors"
+                                >
+                                  <ExternalLink className="w-4 h-4" />
+                                  <span>{bn ? 'TheoremReach সার্ভে খুলুন' : 'Open TheoremReach Surveys'}</span>
+                                </a>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={trLaunching}
+                                  onClick={() => void prepareTheoremReachLaunch(true)}
+                                  className="w-full h-11 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 transition-colors"
+                                >
+                                  {trLaunching ? (
+                                    <>
+                                      <Loader2 className="w-4 h-4 animate-spin" />
+                                      <span>{bn ? 'সার্ভে প্রস্তুত হচ্ছে...' : 'Preparing survey...'}</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <ExternalLink className="w-4 h-4" />
+                                      <span>{bn ? 'TheoremReach সার্ভে খুলুন' : 'Open TheoremReach Surveys'}</span>
+                                    </>
+                                  )}
+                                </button>
+                              )}
+                              {trLaunchUrl && (
+                                <button
+                                  type="button"
+                                  disabled={trLaunching}
+                                  onClick={() => void prepareTheoremReachLaunch(true)}
+                                  className="w-full h-9 rounded-lg border border-[#A7F3D0] bg-white hover:bg-[#F0FDF4] text-[#065F46] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 transition-colors"
+                                >
+                                  {trLaunching && <Loader2 className="w-3 h-3 animate-spin" />}
+                                  <span>{bn ? 'নতুন সার্ভে লিঙ্ক রিফ্রেশ করুন' : 'Refresh Survey Link'}</span>
+                                </button>
+                              )}
+                              {trLaunchError && (
+                                <p className="text-xs font-semibold text-rose-700">{trLaunchError}</p>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-1.5 text-[11px] text-[#475569]">
+                              <p className="font-semibold text-[#334155]">
+                                {bn ? 'প্রয়োজনীয় সার্ভার কনফিগারেশন:' : 'Required server configuration:'}
+                              </p>
+                              <p className="font-mono break-all text-[#1D4ED8]">
+                                {missingList.join(' · ')}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => void prepareTheoremReachLaunch(true)}
+                                disabled={trLaunching}
+                                className="mt-1 px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-white hover:border-[#1D4ED8] text-[#0F172A] text-[11px] font-semibold inline-flex items-center gap-1.5"
+                              >
+                                {trLaunching ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <ExternalLink className="w-3 h-3" />
+                                )}
+                                <span>{bn ? 'সার্ভার স্ট্যাটাস যাচাই ও চালু করুন' : 'Check & Launch'}</span>
+                              </button>
+                              {trLaunchError && (
+                                <p className="text-[11px] font-semibold text-rose-600 pt-1">{trLaunchError}</p>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-1 text-[11px] text-[#475569]">
+                            <p>
+                              <span className="font-semibold text-[#0F172A]">Callback URL:</span>{' '}
+                              <span className="font-mono break-all">{postbackHint}</span>
+                            </p>
+                            {!callbackReady && (
+                              <p className="text-[#92400E] font-medium">
+                                {bn
+                                  ? 'নোট: স্বয়ংক্রিয় পয়েন্ট যাচাইয়ের জন্য সার্ভারে THEOREMREACH_SECRET_KEY সেট করতে হবে।'
+                                  : 'Note: Set THEOREMREACH_SECRET_KEY on the server to verify callbacks and credit points automatically.'}
+                              </p>
+                            )}
+                            {trStatus && trStatus.persistedStorage === false && (
+                              <p className="text-[#92400E] font-medium">
+                                {bn
+                                  ? 'নোট: Vercel serverless-এ স্থায়ীভাবে পয়েন্ট যোগ করতে শেয়ার্ড ডাটাবেস (যেমন Firestore/PostgreSQL) সংযুক্ত করতে হবে।'
+                                  : 'Note: Connect a shared server database (e.g. Firestore/PostgreSQL) on Vercel so S2S callbacks can permanently credit wallets.'}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      ) : !isLive ? (
                         <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-1 text-[11px] text-[#475569]">
                           <p className="font-semibold text-[#334155]">
                             {bn ? 'প্রয়োজনীয় সার্ভার কনফিগারেশন:' : 'Required server configuration:'}

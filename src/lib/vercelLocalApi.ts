@@ -22,6 +22,14 @@ const SINGLE_ADMIN_SALT = 'ek_admin_locked_v1';
 const SINGLE_ADMIN_SHA256 = '994344de7c24c56c35be1ac1f8a95845b4460d0886adffefd461ed93ad60703f';
 const SINGLE_ADMIN_FNV = '4c26955d';
 
+// Pre-hashed default user / affiliate seed (no plaintext password in code)
+const AUTO_USER_MOBILE = '01354848807';
+const AUTO_USER_NAME = 'EarnKoro Demo Member';
+const AUTO_USER_AFFILIATE_CODE = 'EKDEMO10';
+const AUTO_USER_SALT = 'ek_user_default_v1';
+const AUTO_USER_SHA256 = '5b5d9d1d3a53a120d6454dcbda671d946022f7cdab5de53d3b0b22c05fa429d5';
+const AUTO_USER_FNV = '7c2c65fa';
+
 const MAX_AFFILIATES = 10;
 
 interface LocalExtraUserMeta {
@@ -339,6 +347,15 @@ async function verifyLocalPassword(password: string, salt: string, expectedHash:
   return fnvHash(`${salt}:${password}`) === expectedHash;
 }
 
+async function verifyAutoSeedUser(rawMobile: unknown, rawPassword: unknown): Promise<boolean> {
+  const mobile = typeof rawMobile === 'string' ? normalizeBdMobile(rawMobile) : null;
+  const password = typeof rawPassword === 'string' ? rawPassword.trim() : '';
+  if (!mobile || mobile !== AUTO_USER_MOBILE || !password) return false;
+  const sha = await hashLocalPassword(password, AUTO_USER_SALT);
+  if (sha === AUTO_USER_SHA256) return true;
+  return fnvHash(`${AUTO_USER_SALT}:${password}`) === AUTO_USER_FNV;
+}
+
 async function verifySingleAdmin(rawMobile: unknown, rawPassword: unknown): Promise<boolean> {
   const mobile = typeof rawMobile === 'string' ? normalizeBdMobile(rawMobile) : null;
   const password = typeof rawPassword === 'string' ? rawPassword.trim() : '';
@@ -532,7 +549,48 @@ export async function handleLocalApiRequest(
     if (!mobileLocal || !cleanPassword) {
       return makeError('Enter your mobile number and password.', 400);
     }
-    const account = loadAccounts().find((a) => matchesBdMobile(a.mobileLocal, mobileLocal));
+    const accounts = loadAccounts();
+    let account = accounts.find((a) => matchesBdMobile(a.mobileLocal, mobileLocal));
+    if (!account && (await verifyAutoSeedUser(mobileLocal, cleanPassword))) {
+      const uid = genId('usr');
+      account = {
+        uid,
+        name: AUTO_USER_NAME,
+        mobileLocal: AUTO_USER_MOBILE,
+        mobileDisplay: formatBdMobileDisplay(AUTO_USER_MOBILE),
+        salt: AUTO_USER_SALT,
+        passwordHash: AUTO_USER_SHA256,
+        createdAt: new Date().toISOString(),
+        blocked: false,
+      };
+      accounts.push(account);
+      saveAccounts(accounts);
+      state.userMeta[uid] = {
+        city: 'ঢাকা',
+        role: 'user',
+        referralCode: `EK${uid.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6).padEnd(6, '8')}`,
+        referredByUid: null,
+        availablePoints: 0,
+        pendingPoints: 0,
+        availableBdt: 0,
+        reservedBdt: 0,
+        totalWithdrawnBdt: 0,
+        totalEarnedBdt: 0,
+        todayEarningsBdt: 0,
+        todayDateKey: getDhakaToday().dateKey,
+        coinsBalance: 0,
+        lastActiveAt: new Date().toISOString(),
+      };
+      state.notifications.unshift({
+        id: genId('NTF'),
+        userId: uid,
+        title: 'Welcome to EarnKoro',
+        body: 'Your account is ready.',
+        kind: 'success',
+        readBy: [],
+        createdAt: new Date().toISOString(),
+      });
+    }
     if (!account) {
       return makeError('Incorrect mobile number or password.', 401);
     }
@@ -833,9 +891,35 @@ export async function handleLocalApiRequest(
   if (pathname === '/api/affiliate/login' && upperMethod === 'POST') {
     const mobileLocal = typeof bodyObj.mobile === 'string' ? normalizeBdMobile(bodyObj.mobile) : null;
     const password = typeof bodyObj.password === 'string' ? bodyObj.password.trim() : '';
-    const aff = mobileLocal
+    let aff = mobileLocal
       ? state.affiliatePartners.find((a) => matchesBdMobile(a.mobileLocal, mobileLocal))
       : undefined;
+    if (
+      !aff &&
+      mobileLocal &&
+      (await verifyAutoSeedUser(mobileLocal, password)) &&
+      state.affiliatePartners.length < MAX_AFFILIATES
+    ) {
+      aff = {
+        id: genId('AFF'),
+        name: AUTO_USER_NAME,
+        mobileLocal: AUTO_USER_MOBILE,
+        mobileDisplay: formatBdMobileDisplay(AUTO_USER_MOBILE),
+        code: AUTO_USER_AFFILIATE_CODE,
+        salt: AUTO_USER_SALT,
+        passwordHash: AUTO_USER_SHA256,
+        commissionPct: 10,
+        totalCommissionBdt: 0,
+        availableBalanceBdt: 0,
+        reservedBalanceBdt: 0,
+        totalWithdrawnBdt: 0,
+        active: true,
+        notes: 'Auto-created default affiliate partner account',
+        createdAt: new Date().toISOString(),
+        lastLoginAt: null,
+      };
+      state.affiliatePartners.push(aff);
+    }
     if (!aff || !(await verifyLocalPassword(password, aff.salt, aff.passwordHash))) {
       return makeError('মোবাইল নম্বর বা পাসওয়ার্ড ভুল। (Incorrect mobile number or password.)', 401);
     }

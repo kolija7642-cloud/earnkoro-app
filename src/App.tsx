@@ -719,6 +719,7 @@ export default function App() {
           {page === 'tasks' && (
             <TasksPage
               lang={lang}
+              userId={user.uid}
               initialTab={taskRouteOpts.taskTab}
               initialCategory={taskRouteOpts.category}
               onUserUpdated={setUser}

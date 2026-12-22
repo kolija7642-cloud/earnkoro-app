@@ -428,8 +428,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                 </p>
                 <p>
                   {bn
-                    ? '• লাইভ সার্ভে দেখতে এবং অংশ নিতে অনুগ্রহ করে লগইন করুন।'
-                    : '• Sign in to view live surveys available for your account.'}
+                    ? '• লগইন করার পর Tasks → Surveys & Offers ট্যাব থেকে TheoremReach সার্ভে চালু করতে পারবেন।'
+                    : '• After signing in, open Tasks → Surveys & Offers to launch TheoremReach surveys.'}
                 </p>
                 <p>
                   {bn

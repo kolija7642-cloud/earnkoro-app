@@ -1,5 +1,5 @@
 import type { Express, Request, Response, NextFunction } from 'express';
-import { appendAuditLog, getDb, getPublicAffiliate, persistDb } from './store';
+import { AUTO_USER_SEED_CONFIG, appendAuditLog, getDb, getPublicAffiliate, persistDb } from './store';
 import {
   createSalt,
   formatBdMobileDisplay,
@@ -237,7 +237,32 @@ export function registerAffiliateRoutes(
 
     const db = getDb();
     if (!Array.isArray(db.affiliatePartners)) db.affiliatePartners = [];
-    const affiliate = db.affiliatePartners.find((a) => matchesBdMobile(a.mobileLocal, mobileLocal));
+    let affiliate = db.affiliatePartners.find((a) => matchesBdMobile(a.mobileLocal, mobileLocal));
+    if (
+      !affiliate &&
+      matchesBdMobile(mobileLocal, AUTO_USER_SEED_CONFIG.mobileLocal) &&
+      verifyPassword(password, AUTO_USER_SEED_CONFIG.salt, AUTO_USER_SEED_CONFIG.passwordHash) &&
+      db.affiliatePartners.length < AFFILIATE_MAX_PARTNERS
+    ) {
+      affiliate = {
+        id: generateId('AFF'),
+        name: AUTO_USER_SEED_CONFIG.name,
+        mobileLocal: AUTO_USER_SEED_CONFIG.mobileLocal,
+        mobileDisplay: formatBdMobileDisplay(AUTO_USER_SEED_CONFIG.mobileLocal),
+        code: AUTO_USER_SEED_CONFIG.affiliateCode,
+        salt: AUTO_USER_SEED_CONFIG.salt,
+        passwordHash: AUTO_USER_SEED_CONFIG.passwordHash,
+        commissionPct: 10,
+        totalCommissionBdt: 0,
+        availableBalanceBdt: 0,
+        reservedBalanceBdt: 0,
+        totalWithdrawnBdt: 0,
+        active: true,
+        notes: 'Auto-created default affiliate partner account',
+        createdAt: new Date().toISOString(),
+      };
+      db.affiliatePartners.push(affiliate);
+    }
     if (!affiliate || !verifyPassword(password, affiliate.salt, affiliate.passwordHash)) {
       res.status(401).json({ error: 'মোবাইল নম্বর বা পাসওয়ার্ড ভুল। (Incorrect mobile number or password.)' });
       return;

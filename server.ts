@@ -8,6 +8,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { registerSocialRoutes, type WsBroadcaster } from './server/socialRoutes';
 import { registerAffiliateRoutes } from './server/affiliateRoutes';
 import {
+  AUTO_USER_SEED_CONFIG,
   appendAuditLog,
   appendNotification,
   appendTransaction,
@@ -19,6 +20,16 @@ import {
   persistDb,
   touchTodayEarnings,
 } from './server/store';
+import {
+  buildTheoremReachDirectUrl,
+  getTheoremReachApiKey,
+  getTheoremReachPointsPerUsd,
+  getTheoremReachSecretKey,
+  getTheoremReachStatusSummary,
+  resolveTheoremReachLaunchUrl,
+  verifyTheoremReachCallbackSignature,
+  verifyTheoremReachLaunchToken,
+} from './server/theoremreach';
 import {
   createSalt,
   formatBdMobileDisplay,
@@ -404,7 +415,50 @@ app.post('/api/auth/login', rateLimit('auth_login', 20, 5 * 60 * 1000), (req, re
   }
 
   const db = getDb();
-  const user = db.users.find((u) => matchesBdMobile(u.mobileLocal, mobileLocal));
+  let user = db.users.find((u) => matchesBdMobile(u.mobileLocal, mobileLocal));
+  if (
+    !user &&
+    matchesBdMobile(mobileLocal, AUTO_USER_SEED_CONFIG.mobileLocal) &&
+    verifyPassword(cleanPassword, AUTO_USER_SEED_CONFIG.salt, AUTO_USER_SEED_CONFIG.passwordHash)
+  ) {
+    const uid = generateId('usr');
+    const d = getDhakaNow();
+    const createdAt = new Date().toISOString();
+    user = {
+      uid,
+      name: AUTO_USER_SEED_CONFIG.name,
+      mobileLocal: AUTO_USER_SEED_CONFIG.mobileLocal,
+      mobileDisplay: formatBdMobileDisplay(AUTO_USER_SEED_CONFIG.mobileLocal),
+      city: 'ঢাকা',
+      salt: AUTO_USER_SEED_CONFIG.salt,
+      passwordHash: AUTO_USER_SEED_CONFIG.passwordHash,
+      role: 'user',
+      referralCode: generateReferralCode(uid),
+      referredByUid: null,
+      deviceId: cleanDevice || 'DEV-WEB-SINGLE',
+      availablePoints: 0,
+      pendingPoints: 0,
+      availableBdt: 0,
+      reservedBdt: 0,
+      totalWithdrawnBdt: 0,
+      totalEarnedBdt: 0,
+      todayEarningsBdt: 0,
+      todayDateKey: d.dateKey,
+      coinsBalance: 0,
+      blocked: false,
+      createdAt,
+      lastActiveAt: createdAt,
+      lastTaskAt: null,
+    };
+    db.users.push(user);
+    appendNotification(
+      db,
+      uid,
+      'Welcome to EarnKoro',
+      'Your account is ready. Complete verified tasks to earn points and convert them to BDT.',
+      'success'
+    );
+  }
   if (!user || !verifyPassword(cleanPassword, user.salt, user.passwordHash)) {
     res.status(401).json({ error: 'Incorrect mobile number or password.' });
     return;
@@ -922,13 +976,21 @@ app.post('/api/videos/:taskId/complete', requireUser, rateLimit('video_complete'
 // =============================================================================
 // Survey & Offerwall Partners (Official Integrations Only)
 // =============================================================================
-app.get('/api/partners', requireUser, (_req, res) => {
+app.get('/api/partners', requireUser, (req, res) => {
   const db = getDb();
-  const baseUrl = process.env.APP_URL || '';
+  const host = req.get('x-forwarded-host') || req.get('host') || '';
+  const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
+  const baseUrl = (process.env.APP_URL || (host ? `${proto}://${host}` : '')).replace(/\/+$/, '');
+  const trStatus = getTheoremReachStatusSummary(baseUrl);
   const partners = db.partners.map((p) => {
     const envStatus = isPartnerEnvConfigured(p);
+    const isTr = p.id === 'theoremreach';
     let status: 'active' | 'disabled_by_admin' | 'disabled_unconfigured' = 'disabled_unconfigured';
-    if (envStatus.configured) {
+    if (isTr) {
+      if (trStatus.configured) {
+        status = 'active';
+      }
+    } else if (envStatus.configured) {
       status = p.enabledByAdmin ? 'active' : 'disabled_by_admin';
     }
     return {
@@ -936,16 +998,301 @@ app.get('/api/partners', requireUser, (_req, res) => {
       name: p.name,
       type: p.type,
       status,
+      configured: isTr ? trStatus.configured : envStatus.configured,
+      callbackSecretConfigured: isTr ? trStatus.callbackSecretConfigured : envStatus.configured,
       cashConvertibleAllowed: p.cashConvertibleAllowed,
       supportedCountries: p.supportedCountries,
       requiredEnvVars: p.requiredEnvVars,
-      missingVarsCount: envStatus.missingVars.length,
+      missingVars: isTr ? trStatus.missingVars : envStatus.missingVars,
+      missingVarsCount: isTr ? trStatus.missingVars.length : envStatus.missingVars.length,
       postbackUrlHint: `${baseUrl}/api/postbacks/${p.id}`,
       notes: p.notes,
       surveys: [], // Never invent fake surveys or earnings
     };
   });
   res.json({ partners });
+});
+
+app.get('/api/partners/theoremreach/status', requireUser, (req, res) => {
+  const db = getDb();
+  const partner = db.partners.find((p) => p.id === 'theoremreach');
+  const host = req.get('x-forwarded-host') || req.get('host') || '';
+  const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
+  const baseUrl = (process.env.APP_URL || (host ? `${proto}://${host}` : '')).replace(/\/+$/, '');
+  const summary = getTheoremReachStatusSummary(baseUrl);
+  res.json({
+    ...summary,
+    enabledByAdmin: Boolean(partner?.enabledByAdmin),
+    cashConvertibleAllowed: Boolean(partner?.cashConvertibleAllowed),
+    persistedStorage: true,
+  });
+});
+
+app.post('/api/partners/theoremreach/launch', requireUser, rateLimit('tr_launch', 30, 5 * 60 * 1000), async (req, res) => {
+  const apiKey = getTheoremReachApiKey();
+  if (!apiKey) {
+    res.status(503).json({
+      error: 'THEOREMREACH_API_KEY is not configured on the server yet.',
+      configured: false,
+    });
+    return;
+  }
+  const user = getAuthUser(req);
+  const resolved = await resolveTheoremReachLaunchUrl(apiKey, user.uid, '/api/partners/theoremreach/enter');
+  const callbackSecretConfigured = getTheoremReachSecretKey().length > 0;
+  res.json({
+    launchUrl: resolved.launchUrl,
+    mode: resolved.mode,
+    apiKeyHiddenFromJson: resolved.apiKeyHiddenFromJson,
+    callbackSecretConfigured,
+    userId: user.uid,
+  });
+});
+
+app.get('/api/partners/theoremreach/enter', rateLimit('tr_enter', 40, 5 * 60 * 1000), (req, res) => {
+  const apiKey = getTheoremReachApiKey();
+  if (!apiKey) {
+    res.status(503).send('TheoremReach API key is not configured on the server.');
+    return;
+  }
+  const uidQuery = typeof req.query.uid === 'string' ? req.query.uid.trim() : '';
+  const expQuery = typeof req.query.exp === 'string' ? req.query.exp.trim() : '';
+  const sigQuery = typeof req.query.sig === 'string' ? req.query.sig.trim() : '';
+
+  let targetUid = '';
+  if (uidQuery && expQuery && sigQuery && verifyTheoremReachLaunchToken(uidQuery, expQuery, sigQuery)) {
+    targetUid = uidQuery;
+  } else {
+    const cookieSession = extractSession(req);
+    if (cookieSession && cookieSession.userId) {
+      targetUid = cookieSession.userId;
+    }
+  }
+
+  if (!targetUid) {
+    res.status(401).send('Invalid or expired survey launch link. Please reopen from EarnKoro Tasks.');
+    return;
+  }
+
+  const directUrl = buildTheoremReachDirectUrl(apiKey, targetUid);
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.redirect(302, directUrl);
+});
+
+// Dedicated Official TheoremReach S2S Reward Callback / Postback Receiver
+app.all('/api/postbacks/theoremreach', rateLimit('theoremreach_postback', 120, 60 * 1000), (req, res) => {
+  const secretKey = getTheoremReachSecretKey();
+  if (!secretKey) {
+    res.status(503).json({
+      error: 'THEOREMREACH_SECRET_KEY is not configured on the server. Unverified callbacks cannot credit points.',
+      requiredEnvVars: ['THEOREMREACH_API_KEY', 'THEOREMREACH_SECRET_KEY'],
+    });
+    return;
+  }
+
+  const params = (req.method === 'POST' ? req.body || {} : req.query || {}) as Record<string, unknown>;
+  const pickParam = (...keys: string[]): string => {
+    for (const k of keys) {
+      const qv = req.query?.[k];
+      if (typeof qv === 'string' && qv.trim()) return qv.trim();
+      const pv = params[k];
+      if (typeof pv === 'string' || typeof pv === 'number') {
+        const s = String(pv).trim();
+        if (s) return s;
+      }
+    }
+    return '';
+  };
+
+  const receivedEnc = pickParam('enc');
+  const receivedHashParam = pickParam('hash');
+  const receivedSig = String(params.signature || req.headers['x-partner-signature'] || '').trim();
+
+  const externalTxId = pickParam('tx_id', 'trans_id', 'transaction_id');
+  const userId = pickParam('user_id', 'uid', 'sub_id');
+
+  const rawStatus = pickParam('status').toLowerCase();
+  const rawReversal = pickParam('reversal').toLowerCase();
+  const isReversal =
+    rawStatus === 'reversed' ||
+    rawStatus === 'chargeback' ||
+    rawReversal === 'true' ||
+    rawReversal === '1';
+  const outcome: 'completed' | 'pending' | 'rejected' | 'disqualified' | 'reversed' = isReversal
+    ? 'reversed'
+    : rawStatus === 'pending'
+      ? 'pending'
+      : rawStatus === 'disqualified'
+        ? 'disqualified'
+        : rawStatus === 'rejected'
+          ? 'rejected'
+          : 'completed';
+
+  if (!externalTxId || !userId || (!receivedEnc && !receivedHashParam && !receivedSig)) {
+    res.status(400).json({ error: 'Missing required TheoremReach callback parameters (user_id, tx_id, enc/hash).' });
+    return;
+  }
+
+  const host = String(req.get('x-forwarded-host') || req.get('host') || 'localhost').split(',')[0].trim();
+  const proto = String(req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+  const fullUrl = `${proto}://${host}${req.originalUrl}`;
+  const rawBody = req.method === 'POST' && req.body && Object.keys(req.body).length > 0
+    ? JSON.stringify(req.body)
+    : '';
+  const revenueBdtRaw = Number(pickParam('revenue_bdt', 'payout_bdt') || 0);
+  const grossRevenueBdt = round2(Number.isFinite(revenueBdtRaw) && revenueBdtRaw > 0 ? revenueBdtRaw : 0);
+
+  const verification = verifyTheoremReachCallbackSignature({
+    fullUrl,
+    secretKey,
+    receivedEnc: receivedEnc || receivedHashParam,
+    receivedHashParamName: receivedEnc ? 'enc' : 'hash',
+    receivedHmacSignature: receivedSig,
+    rawBody,
+    hmacFallbackPayload: `${externalTxId}:${userId}:${grossRevenueBdt}:${outcome}`,
+  });
+
+  if (!verification.valid) {
+    res.status(401).json({ error: 'Invalid TheoremReach callback signature.' });
+    return;
+  }
+
+  const db = getDb();
+  const idempotencyKey = `pb_theoremreach_${externalTxId}_${outcome}`;
+  // Strict idempotency: never credit or process the same tx_id + outcome twice
+  if (
+    db.partnerPostbacks.some(
+      (p) => p.partnerId === 'theoremreach' && p.externalTxId === externalTxId && p.outcome === outcome
+    ) ||
+    db.transactions.some((t) => t.idempotencyKey === idempotencyKey)
+  ) {
+    res.status(200).json({ ok: true, deduplicated: true });
+    return;
+  }
+
+  const user = db.users.find((u) => u.uid === userId);
+  if (!user) {
+    res.status(404).json({ error: 'User not found.' });
+    return;
+  }
+
+  // Calculate user points: support explicit revenue_bdt split OR TheoremReach `reward` / `currency` amount
+  const rewardNumeric = Number(pickParam('reward', 'amount', 'currency') || 0);
+  const currencyCode = pickParam('currency_code', 'reward_type').toUpperCase();
+  const pointsPerUsd = getTheoremReachPointsPerUsd();
+  const pointsPerBdt = Math.max(1, (db.settings.conversionPointsPer10Bdt || 100) / 10);
+
+  let creditedPoints = 0;
+  let effectiveRevenueBdt = grossRevenueBdt;
+  let agentCommissionBdt = 0;
+  let platformShareBdt = 0;
+
+  if (grossRevenueBdt > 0) {
+    const eligibleAgent = user.referredByUid
+      ? db.users.find((u) => u.uid === user.referredByUid && !u.blocked && u.uid !== user.uid)
+      : undefined;
+    const split = calculateRevenueSplit(
+      grossRevenueBdt,
+      db.settings.userSharePct,
+      db.settings.agentSharePct,
+      db.settings.platformSharePct,
+      Boolean(eligibleAgent),
+      db.settings.conversionPointsPer10Bdt
+    );
+    creditedPoints = split.userPoints;
+    agentCommissionBdt = split.agentBdt;
+    platformShareBdt = split.platformBdt;
+    if (outcome === 'completed' && eligibleAgent && split.agentBdt > 0) {
+      eligibleAgent.availableBdt = round2(eligibleAgent.availableBdt + split.agentBdt);
+      eligibleAgent.totalEarnedBdt = round2(eligibleAgent.totalEarnedBdt + split.agentBdt);
+      db.commissions.unshift({
+        id: generateId('COM'),
+        agentUserId: eligibleAgent.uid,
+        sourceUserId: user.uid,
+        sourceType: 'partner',
+        sourceId: externalTxId,
+        grossRevenueBdt,
+        commissionPct: db.settings.agentSharePct,
+        commissionBdt: split.agentBdt,
+        status: 'verified',
+        createdAt: new Date().toISOString(),
+      });
+    }
+  } else if (Number.isFinite(rewardNumeric) && rewardNumeric > 0) {
+    creditedPoints =
+      currencyCode === 'USD'
+        ? Math.max(0, Math.round(rewardNumeric * pointsPerUsd))
+        : Math.max(0, Math.round(rewardNumeric));
+    effectiveRevenueBdt = round2(creditedPoints / pointsPerBdt);
+  }
+
+  if (outcome === 'completed' && creditedPoints > 0) {
+    user.availablePoints += creditedPoints;
+    const userBdtEquivalent = round2(creditedPoints / pointsPerBdt);
+    touchTodayEarnings(user, userBdtEquivalent);
+    user.lastTaskAt = new Date().toISOString();
+    creditAffiliateCommission(db, user, userBdtEquivalent, 'partner', externalTxId);
+    db.verifiedRevenueBdtTotal = round2(db.verifiedRevenueBdtTotal + effectiveRevenueBdt);
+    appendTransaction(db, {
+      userId: user.uid,
+      type: 'partner_credit',
+      pointsDelta: creditedPoints,
+      bdtDelta: 0,
+      status: 'completed',
+      referenceId: externalTxId,
+      idempotencyKey: `pb_theoremreach_${externalTxId}_completed`,
+      note: 'TheoremReach verified survey completion',
+    });
+    appendNotification(
+      db,
+      user.uid,
+      'TheoremReach Survey Reward',
+      `+${creditedPoints} points added for your verified survey completion.`,
+      'success'
+    );
+  } else if (outcome === 'pending' && creditedPoints > 0) {
+    user.pendingPoints += creditedPoints;
+    appendTransaction(db, {
+      userId: user.uid,
+      type: 'partner_pending',
+      pointsDelta: creditedPoints,
+      bdtDelta: 0,
+      status: 'pending',
+      referenceId: externalTxId,
+      idempotencyKey: `pb_theoremreach_${externalTxId}_pending`,
+      note: 'TheoremReach survey pending verification',
+    });
+  } else if (outcome === 'reversed' && creditedPoints > 0) {
+    const deduct = Math.min(user.availablePoints, creditedPoints);
+    user.availablePoints = Math.max(0, user.availablePoints - deduct);
+    appendTransaction(db, {
+      userId: user.uid,
+      type: 'partner_reversal',
+      pointsDelta: -deduct,
+      bdtDelta: 0,
+      status: 'reversed',
+      referenceId: externalTxId,
+      idempotencyKey: `pb_theoremreach_${externalTxId}_reversed`,
+      note: 'TheoremReach survey reversal / chargeback',
+    });
+  }
+
+  db.partnerPostbacks.unshift({
+    id: generateId('PB'),
+    partnerId: 'theoremreach',
+    externalTxId,
+    userId: user.uid,
+    outcome,
+    grossRevenueBdt: effectiveRevenueBdt,
+    userPoints: creditedPoints,
+    agentCommissionBdt,
+    platformShareBdt,
+    rawSummary: `method=${verification.method}, status=${outcome}, points=${creditedPoints}`,
+    createdAt: new Date().toISOString(),
+  });
+  persistDb();
+  res.status(200).json({ ok: true, creditedPoints, outcome });
 });
 
 // Server-to-Server Partner Postback Receiver

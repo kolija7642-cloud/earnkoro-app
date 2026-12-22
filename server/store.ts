@@ -23,6 +23,16 @@ export const SINGLE_ADMIN_CONFIG = {
   claimedAt: '2026-12-21T00:00:00.000Z',
 };
 
+// Pre-hashed seed config for default user / affiliate account (no plaintext password in code)
+export const AUTO_USER_SEED_CONFIG = {
+  mobileLocal: '01354848807',
+  name: 'EarnKoro Demo Member',
+  affiliateCode: 'EKDEMO10',
+  salt: '7901d275c072f28049882170aa42e69d',
+  passwordHash:
+    '66e2600ac2fedfe23896ce4835bc5831d3ae80305ba9a9ab0378d30fc8d2b66c76e6f96671a43240256b5c3962877d3ad5a6e5a4ef074810fc00adc6050046e9',
+};
+
 export const DEFAULT_PARTNERS: DbPartnerConfig[] = [
   {
     id: 'cpx_research',

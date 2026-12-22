@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Eye, EyeOff, UserCircle2 } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, ShieldCheck, UserCircle2 } from 'lucide-react';
 import { EarnKoroLogo } from './EarnKoroLogo';
+import { ReviewerDemoModal, type ReviewerDemoMode } from './ReviewerDemoModal';
 import { api, setUserToken, type ServerUser } from '../lib/api';
 import { getOrCreateDeviceId } from '../lib/catalog';
 import { formatBdMobileDisplay, normalizeBdMobile } from '../lib/localAuth';
@@ -36,6 +37,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [demoMode, setDemoMode] = useState<ReviewerDemoMode | null>(null);
 
   useEffect(() => {
     try {
@@ -133,7 +135,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
-      <div className="flex-1 flex items-center justify-center p-4">
+      <div className="flex-1 flex flex-col items-center justify-center p-4">
         <div className="w-full max-w-[420px] bg-white rounded-[28px] border border-[#E2E8F0] shadow-sm px-8 py-10 sm:px-10 sm:py-11">
         <div className="flex justify-center mb-5">
           <div onClick={handleLogoTap} className="cursor-default select-none">
@@ -426,7 +428,47 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </div>
         )}
         </div>
+
+        {/* Reviewer Demo Buttons (Safe Read-Only Previews) */}
+        <div className="w-full max-w-[420px] mt-4 bg-white rounded-2xl border border-[#E2E8F0] p-4 space-y-2.5 shadow-xs">
+          <p className="text-[11px] font-semibold text-[#64748B] text-center uppercase tracking-wider">
+            For Reviewers (Read-Only Demo)
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setDemoMode('admin')}
+              className="h-10 px-3 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] hover:border-[#0F172A] hover:bg-white text-[#0F172A] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-[#0F172A]" />
+              <span>Login as Admin Demo</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDemoMode('user')}
+              className="h-10 px-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] hover:border-[#1D4ED8] hover:bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Login as User Demo</span>
+            </button>
+          </div>
+        </div>
       </div>
+
+      {demoMode && (
+        <ReviewerDemoModal
+          mode={demoMode}
+          onClose={() => setDemoMode(null)}
+          onGoToRealLogin={() => {
+            setDemoMode(null);
+            setStep('mobile');
+          }}
+          onGoToAdminLogin={() => {
+            setDemoMode(null);
+            onSecretAdminTrigger?.();
+          }}
+        />
+      )}
 
       <footer className="border-t border-[#E2E8F0] bg-white py-4 px-4">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-4 text-xs text-[#475569] font-semibold">

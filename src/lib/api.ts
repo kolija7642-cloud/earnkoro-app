@@ -411,13 +411,37 @@ export interface PartnerItem {
   name: string;
   type: 'survey' | 'offerwall' | 'hybrid';
   status: 'active' | 'disabled_by_admin' | 'disabled_unconfigured';
+  configured?: boolean;
+  callbackSecretConfigured?: boolean;
   cashConvertibleAllowed: boolean;
   supportedCountries: string[];
   requiredEnvVars: string[];
+  missingVars?: string[];
   missingVarsCount: number;
   postbackUrlHint: string;
   notes: string;
   surveys: unknown[];
+}
+
+export interface TheoremReachStatus {
+  configured: boolean;
+  callbackSecretConfigured: boolean;
+  hashAlgo: string;
+  pointsPerUsd: number;
+  postbackUrlHint: string;
+  missingVars: string[];
+  enabledByAdmin: boolean;
+  cashConvertibleAllowed: boolean;
+  persistedStorage?: boolean;
+  runtime?: string;
+}
+
+export interface TheoremReachLaunchResult {
+  launchUrl: string;
+  mode: 'session_redirect' | 'server_redirect';
+  apiKeyHiddenFromJson: boolean;
+  callbackSecretConfigured: boolean;
+  userId: string;
 }
 
 export interface AffiliatePartner {
@@ -594,6 +618,61 @@ export const api = {
     ),
 
   partners: () => request<{ partners: PartnerItem[] }>('/api/partners', {}, 'user'),
+
+  // Always call real server / Vercel serverless endpoints for TheoremReach so env vars are read server-side
+  theoremReachStatus: async (): Promise<TheoremReachStatus | null> => {
+    const headers: Record<string, string> = { 'X-Requested-With': 'EarnKoro' };
+    if (userBearerToken) headers.Authorization = `Bearer ${userBearerToken}`;
+    try {
+      const res = await fetch('/api/partners/theoremreach/status', {
+        method: 'GET',
+        headers,
+        credentials: 'include',
+      });
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.includes('application/json')) return null;
+      if (!res.ok) return null;
+      return (await res.json()) as TheoremReachStatus;
+    } catch {
+      return null;
+    }
+  },
+
+  launchTheoremReach: async (userId?: string): Promise<TheoremReachLaunchResult> => {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'EarnKoro',
+    };
+    if (userBearerToken) headers.Authorization = `Bearer ${userBearerToken}`;
+    const res = await fetch('/api/partners/theoremreach/launch', {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: JSON.stringify(userId ? { userId } : {}),
+    });
+    const text = await res.text();
+    const ct = res.headers.get('content-type') || '';
+    if (!ct.includes('application/json')) {
+      throw new ApiError(
+        'TheoremReach server endpoint is not deployed yet on this host.',
+        res.status || 503
+      );
+    }
+    let json: Record<string, unknown> = {};
+    try {
+      json = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+    } catch {
+      json = {};
+    }
+    if (!res.ok) {
+      throw new ApiError(
+        typeof json.error === 'string' ? json.error : `Unable to launch TheoremReach (${res.status})`,
+        res.status,
+        json
+      );
+    }
+    return json as unknown as TheoremReachLaunchResult;
+  },
 
   // Wallet, Convert & Withdrawals
   wallet: (type = 'all') =>
