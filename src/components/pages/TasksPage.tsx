@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import {
   api,
+  type BitLabsStatus,
+  type BitLabsSurveyItem,
   type PartnerItem,
   type ServerUser,
   type TaskItem,
@@ -73,6 +75,13 @@ export const TasksPage: React.FC<TasksPageProps> = ({
   const [trLaunchUrl, setTrLaunchUrl] = useState<string | null>(null);
   const [trLaunchFetchedAt, setTrLaunchFetchedAt] = useState<number>(0);
   const [trLaunchError, setTrLaunchError] = useState('');
+  const [blStatus, setBlStatus] = useState<BitLabsStatus | null>(null);
+  const [blSurveys, setBlSurveys] = useState<BitLabsSurveyItem[]>([]);
+  const [blLaunchUrl, setBlLaunchUrl] = useState<string | null>(null);
+  const [blRestriction, setBlRestriction] = useState<string | null>(null);
+  const [blLoading, setBlLoading] = useState(false);
+  const [blError, setBlError] = useState('');
+  const [blFetchedOnce, setBlFetchedOnce] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,11 +105,12 @@ export const TasksPage: React.FC<TasksPageProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const [microRes, videoRes, partnerRes, liveTrStatus] = await Promise.all([
+      const [microRes, videoRes, partnerRes, liveTrStatus, liveBlStatus] = await Promise.all([
         api.tasks({ type: 'micro' }),
         api.tasks({ type: 'video' }),
         api.partners(),
         api.theoremReachStatus().catch(() => null),
+        api.bitLabsStatus().catch(() => null),
       ]);
       setMicroTasks(microRes.tasks);
       setAvailableCategories(microRes.availableCategories.filter((c) => c.category !== 'watch_videos'));
@@ -108,12 +118,37 @@ export const TasksPage: React.FC<TasksPageProps> = ({
       setVideoTasks(videoRes.tasks);
       setPartners(partnerRes.partners);
       setTrStatus(liveTrStatus);
+      setBlStatus(liveBlStatus);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load tasks.');
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const loadBitLabsSurveys = useCallback(async () => {
+    setBlLoading(true);
+    setBlError('');
+    setBlFetchedOnce(true);
+    try {
+      const res = await api.bitLabsSurveys(userId);
+      setBlSurveys(Array.isArray(res.surveys) ? res.surveys : []);
+      setBlLaunchUrl(res.launchUrl || null);
+      setBlRestriction(res.restrictionReason || null);
+      if (res.error) setBlError(res.error);
+    } catch (err) {
+      setBlSurveys([]);
+      setBlError(
+        err instanceof Error
+          ? err.message
+          : bn
+            ? 'BitLabs সার্ভে লোড করা যায়নি।'
+            : 'Unable to load BitLabs surveys.'
+      );
+    } finally {
+      setBlLoading(false);
+    }
+  }, [bn, userId]);
 
   const prepareTheoremReachLaunch = useCallback(
     async (notify = false) => {
@@ -161,6 +196,15 @@ export const TasksPage: React.FC<TasksPageProps> = ({
       void prepareTheoremReachLaunch(false);
     }
   }, [tab, trStatus, partners, trLaunchUrl, trLaunchFetchedAt, trLaunching, trLaunchError, prepareTheoremReachLaunch]);
+
+  // Auto-load live BitLabs surveys once when Surveys & Offers tab is opened and token is configured
+  useEffect(() => {
+    const isBlConfigured = Boolean(
+      blStatus?.configured || partners.some((p) => p.id === 'bitlabs' && p.status === 'active')
+    );
+    if (tab !== 'partners' || !isBlConfigured || blLoading || blFetchedOnce) return;
+    void loadBitLabsSurveys();
+  }, [tab, blStatus, partners, blLoading, blFetchedOnce, loadBitLabsSurveys]);
 
   useEffect(() => {
     setTab(initialTab);
@@ -519,23 +563,35 @@ export const TasksPage: React.FC<TasksPageProps> = ({
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {[...partners]
-                  .sort((a, b) => (a.id === 'theoremreach' ? -1 : b.id === 'theoremreach' ? 1 : 0))
+                  .sort((a, b) => {
+                    const rank = (id: string) => (id === 'theoremreach' ? 0 : id === 'bitlabs' ? 1 : 2);
+                    return rank(a.id) - rank(b.id);
+                  })
                   .map((partner) => {
                   const isTheoremReach = partner.id === 'theoremreach';
+                  const isBitLabs = partner.id === 'bitlabs';
                   const isLive = isTheoremReach
                     ? Boolean(trStatus?.configured || partner.status === 'active')
-                    : partner.status === 'active';
+                    : isBitLabs
+                      ? Boolean(blStatus?.configured || partner.status === 'active')
+                      : partner.status === 'active';
                   const callbackReady = isTheoremReach
                     ? Boolean(trStatus?.callbackSecretConfigured ?? partner.callbackSecretConfigured)
-                    : isLive;
+                    : isBitLabs
+                      ? Boolean(blStatus?.callbackSecretConfigured ?? partner.callbackSecretConfigured)
+                      : isLive;
                   const postbackHint =
                     isTheoremReach && trStatus?.postbackUrlHint
                       ? trStatus.postbackUrlHint
-                      : partner.postbackUrlHint || `/api/postbacks/${partner.id}`;
+                      : isBitLabs && blStatus?.postbackUrlHint
+                        ? blStatus.postbackUrlHint
+                        : partner.postbackUrlHint || `/api/postbacks/${partner.id}`;
                   const missingList =
                     isTheoremReach && trStatus?.missingVars
                       ? trStatus.missingVars
-                      : partner.missingVars || partner.requiredEnvVars;
+                      : isBitLabs && blStatus?.missingVars
+                        ? blStatus.missingVars
+                        : partner.missingVars || partner.requiredEnvVars;
 
                   return (
                     <article
@@ -668,6 +724,148 @@ export const TasksPage: React.FC<TasksPageProps> = ({
                                 {bn
                                   ? 'নোট: Vercel serverless-এ স্থায়ীভাবে পয়েন্ট যোগ করতে শেয়ার্ড ডাটাবেস (যেমন Firestore/PostgreSQL) সংযুক্ত করতে হবে।'
                                   : 'Note: Connect a shared server database (e.g. Firestore/PostgreSQL) on Vercel so S2S callbacks can permanently credit wallets.'}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      ) : isBitLabs ? (
+                        <div className="space-y-3">
+                          {isLive ? (
+                            <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3.5 space-y-2.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-xs font-semibold text-[#065F46]">
+                                  {blLoading
+                                    ? bn
+                                      ? 'BitLabs সার্ভে লোড হচ্ছে...'
+                                      : 'Loading live BitLabs surveys...'
+                                    : blSurveys.length > 0
+                                      ? bn
+                                        ? `${blSurveys.length}টি লাইভ সার্ভে পাওয়া গেছে`
+                                        : `${blSurveys.length} live surveys available`
+                                      : bn
+                                        ? 'BitLabs সংযুক্ত'
+                                        : 'BitLabs connected'}
+                                </p>
+                                <button
+                                  type="button"
+                                  disabled={blLoading}
+                                  onClick={() => void loadBitLabsSurveys()}
+                                  className="px-2.5 py-1 rounded-lg border border-[#A7F3D0] bg-white hover:bg-[#F0FDF4] text-[#065F46] text-[11px] font-semibold inline-flex items-center gap-1 disabled:opacity-60"
+                                >
+                                  {blLoading && <Loader2 className="w-3 h-3 animate-spin" />}
+                                  <span>{bn ? 'রিফ্রেশ' : 'Refresh'}</span>
+                                </button>
+                              </div>
+
+                              {blLaunchUrl && (
+                                <a
+                                  href={blLaunchUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="w-full h-11 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors"
+                                >
+                                  <ExternalLink className="w-4 h-4" />
+                                  <span>{bn ? 'BitLabs সার্ভে ওয়াল খুলুন' : 'Open BitLabs Survey Wall'}</span>
+                                </a>
+                              )}
+
+                              {blError && (
+                                <p className="text-xs font-semibold text-rose-700">{blError}</p>
+                              )}
+
+                              {!blLoading && !blError && blSurveys.length === 0 && (
+                                <p className="text-[11px] text-[#065F46]/85 leading-relaxed">
+                                  {blRestriction
+                                    ? bn
+                                      ? `বর্তমানে সার্ভে সীমাবদ্ধ (${blRestriction})।`
+                                      : `No surveys right now (${blRestriction}).`
+                                    : bn
+                                      ? 'এই মুহূর্তে আপনার প্রোফাইল বা লোকেশনে কোনো BitLabs সার্ভে নেই। কিছুক্ষণ পর আবার চেষ্টা করুন।'
+                                      : 'No BitLabs surveys are available for your profile/region right now. Please check back later.'}
+                                </p>
+                              )}
+
+                              {blSurveys.length > 0 && (
+                                <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+                                  {blSurveys.map((survey) => (
+                                    <a
+                                      key={survey.id}
+                                      href={survey.clickUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-white border border-[#A7F3D0]/80 hover:border-[#059669] transition-colors"
+                                    >
+                                      <div className="flex items-center gap-2.5 min-w-0">
+                                        {survey.categoryIconUrl ? (
+                                          <img
+                                            src={survey.categoryIconUrl}
+                                            alt=""
+                                            className="w-6 h-6 shrink-0"
+                                            referrerPolicy="no-referrer"
+                                          />
+                                        ) : null}
+                                        <div className="min-w-0">
+                                          <p className="text-xs font-bold text-[#0F172A] truncate">
+                                            {survey.categoryName}
+                                          </p>
+                                          <p className="text-[11px] text-[#64748B]">
+                                            {survey.loi > 0 ? `${survey.loi} min` : 'Survey'}
+                                            {survey.cpi ? ` · $${survey.cpi}` : ''}
+                                          </p>
+                                        </div>
+                                      </div>
+                                      <span className="font-mono font-bold text-xs text-[#059669] whitespace-nowrap shrink-0">
+                                        +{survey.value}
+                                      </span>
+                                    </a>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-1.5 text-[11px] text-[#475569]">
+                              <p className="font-semibold text-[#334155]">
+                                {bn ? 'প্রয়োজনীয় সার্ভার কনফিগারেশন:' : 'Required server configuration:'}
+                              </p>
+                              <p className="font-mono break-all text-[#1D4ED8]">
+                                {missingList.join(' · ')}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => void loadBitLabsSurveys()}
+                                disabled={blLoading}
+                                className="mt-1 px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-white hover:border-[#1D4ED8] text-[#0F172A] text-[11px] font-semibold inline-flex items-center gap-1.5"
+                              >
+                                {blLoading ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <ExternalLink className="w-3 h-3" />
+                                )}
+                                <span>{bn ? 'সার্ভার স্ট্যাটাস যাচাই করুন' : 'Check Live Surveys'}</span>
+                              </button>
+                              {blError && (
+                                <p className="text-[11px] font-semibold text-rose-600 pt-1">{blError}</p>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-1 text-[11px] text-[#475569]">
+                            <p>
+                              <span className="font-semibold text-[#0F172A]">Callback URL:</span>{' '}
+                              <span className="font-mono break-all">{postbackHint}</span>
+                            </p>
+                            {!callbackReady && (
+                              <p className="text-[#92400E] font-medium">
+                                {bn
+                                  ? 'নোট: কলব্যাক যাচাইয়ের জন্য BITLABS_S2S_KEY / BITLABS_SECRET_KEY সেট করুন।'
+                                  : 'Note: Set BITLABS_S2S_KEY / BITLABS_SECRET_KEY on Vercel to verify S2S callbacks.'}
+                              </p>
+                            )}
+                            {blStatus && blStatus.persistedStorage === false && (
+                              <p className="text-[#92400E] font-medium">
+                                {bn
+                                  ? 'নোট: Vercel serverless-এ স্থায়ীভাবে পয়েন্ট যোগ করতে শেয়ার্ড ডাটাবেস সংযুক্ত করতে হবে।'
+                                  : 'Note: Connect a shared server database (Firestore/PostgreSQL) on Vercel to persist wallet credits.'}
                               </p>
                             )}
                           </div>

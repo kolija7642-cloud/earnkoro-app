@@ -444,6 +444,40 @@ export interface TheoremReachLaunchResult {
   userId: string;
 }
 
+export interface BitLabsStatus {
+  configured: boolean;
+  secretConfigured: boolean;
+  s2sConfigured: boolean;
+  callbackSecretConfigured: boolean;
+  postbackUrlHint: string;
+  missingVars: string[];
+  enabledByAdmin?: boolean;
+  cashConvertibleAllowed?: boolean;
+  persistedStorage?: boolean;
+  runtime?: string;
+}
+
+export interface BitLabsSurveyItem {
+  id: string;
+  type: string;
+  clickUrl: string;
+  cpi: string;
+  value: string;
+  loi: number;
+  rating: number;
+  categoryName: string;
+  categoryIconUrl: string;
+}
+
+export interface BitLabsSurveysResponse {
+  configured: boolean;
+  surveys: BitLabsSurveyItem[];
+  restrictionReason: string | null;
+  launchUrl: string | null;
+  s2sConfigured?: boolean;
+  error?: string;
+}
+
 export interface AffiliatePartner {
   id: string;
   name: string;
@@ -672,6 +706,53 @@ export const api = {
       );
     }
     return json as unknown as TheoremReachLaunchResult;
+  },
+
+  bitLabsStatus: async (): Promise<BitLabsStatus | null> => {
+    const headers: Record<string, string> = { 'X-Requested-With': 'EarnKoro' };
+    if (userBearerToken) headers.Authorization = `Bearer ${userBearerToken}`;
+    try {
+      const res = await fetch('/api/partners/bitlabs/status', {
+        method: 'GET',
+        headers,
+        credentials: 'include',
+      });
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.includes('application/json') || !res.ok) return null;
+      return (await res.json()) as BitLabsStatus;
+    } catch {
+      return null;
+    }
+  },
+
+  bitLabsSurveys: async (userId?: string): Promise<BitLabsSurveysResponse> => {
+    const headers: Record<string, string> = { 'X-Requested-With': 'EarnKoro' };
+    if (userBearerToken) headers.Authorization = `Bearer ${userBearerToken}`;
+    const qs = userId ? `?userId=${encodeURIComponent(userId)}&platform=WEB&sdk=CUSTOM` : '?platform=WEB&sdk=CUSTOM';
+    const res = await fetch(`/api/bitlabs/surveys${qs}`, {
+      method: 'GET',
+      headers,
+      credentials: 'include',
+    });
+    const text = await res.text();
+    const ct = res.headers.get('content-type') || '';
+    if (!ct.includes('application/json')) {
+      throw new ApiError('BitLabs server endpoint is not deployed yet on this host.', res.status || 503);
+    }
+    let json: Record<string, unknown> = {};
+    try {
+      json = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+    } catch {
+      json = {};
+    }
+    if (!res.ok) {
+      throw new ApiError(
+        typeof json.error === 'string' ? json.error : `Unable to load BitLabs surveys (${res.status})`,
+        res.status,
+        json
+      );
+    }
+    return json as unknown as BitLabsSurveysResponse;
   },
 
   // Wallet, Convert & Withdrawals

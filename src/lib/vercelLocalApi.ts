@@ -248,6 +248,22 @@ function defaultState(): LocalPlatformState {
         notes: 'Third-party survey partner integration.',
         surveys: [],
       },
+      {
+        id: 'bitlabs',
+        name: 'BitLabs',
+        type: 'survey',
+        status: 'disabled_unconfigured',
+        enabledByAdmin: false,
+        configured: false,
+        missingVars: ['BITLABS_API_TOKEN', 'BITLABS_SECRET_KEY', 'BITLABS_S2S_KEY'],
+        cashConvertibleAllowed: false,
+        supportedCountries: ['BD', 'IN', 'GB', 'US', 'CA', 'AU'],
+        requiredEnvVars: ['BITLABS_API_TOKEN', 'BITLABS_SECRET_KEY', 'BITLABS_S2S_KEY'],
+        missingVarsCount: 3,
+        postbackUrlHint: '/api/postbacks/bitlabs',
+        notes: 'Live surveys via BitLabs REST API v2 with HMAC-SHA1 S2S callback verification.',
+        surveys: [],
+      },
     ],
     auditLogs: [],
     affiliatePartners: [],
@@ -264,6 +280,12 @@ function loadState(): LocalPlatformState {
     if (!raw) return defaultState();
     const parsed = JSON.parse(raw) as Partial<LocalPlatformState>;
     const base = defaultState();
+    const savedPartners = Array.isArray(parsed.partners) && parsed.partners.length ? [...parsed.partners] : [...base.partners];
+    for (const bp of base.partners) {
+      if (!savedPartners.some((p) => p.id === bp.id)) {
+        savedPartners.push(bp);
+      }
+    }
     return {
       ...base,
       ...parsed,
@@ -276,7 +298,7 @@ function loadState(): LocalPlatformState {
       withdrawals: Array.isArray(parsed.withdrawals) ? parsed.withdrawals : [],
       notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
       notices: Array.isArray(parsed.notices) ? parsed.notices : base.notices,
-      partners: Array.isArray(parsed.partners) && parsed.partners.length ? parsed.partners : base.partners,
+      partners: savedPartners,
       auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
       affiliatePartners: Array.isArray(parsed.affiliatePartners) ? parsed.affiliatePartners : [],
       affiliateCommissions: Array.isArray(parsed.affiliateCommissions) ? parsed.affiliateCommissions : [],

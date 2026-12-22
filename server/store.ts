@@ -51,8 +51,8 @@ export const DEFAULT_PARTNERS: DbPartnerConfig[] = [
     enabledByAdmin: false,
     cashConvertibleAllowed: false,
     supportedCountries: ['BD', 'IN', 'GB', 'US', 'CA', 'AU'],
-    requiredEnvVars: ['BITLABS_API_TOKEN', 'BITLABS_SECRET_KEY'],
-    notes: 'Server-to-server callback must verify HMAC signature before crediting points.',
+    requiredEnvVars: ['BITLABS_API_TOKEN', 'BITLABS_SECRET_KEY', 'BITLABS_S2S_KEY'],
+    notes: 'Live surveys via BitLabs REST API v2 with HMAC-SHA1 S2S callback verification.',
   },
   {
     id: 'theoremreach',

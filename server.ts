@@ -31,6 +31,15 @@ import {
   verifyTheoremReachLaunchToken,
 } from './server/theoremreach';
 import {
+  buildBitLabsWebWallUrl,
+  fetchBitLabsSurveys,
+  getBitLabsApiToken,
+  getBitLabsStatusSummary,
+  getBitLabsVerificationSecrets,
+  verifyBitLabsCallbackHash,
+  verifyBitLabsLaunchToken,
+} from './server/bitlabs';
+import {
   createSalt,
   formatBdMobileDisplay,
   generateId,
@@ -982,12 +991,18 @@ app.get('/api/partners', requireUser, (req, res) => {
   const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
   const baseUrl = (process.env.APP_URL || (host ? `${proto}://${host}` : '')).replace(/\/+$/, '');
   const trStatus = getTheoremReachStatusSummary(baseUrl);
+  const blStatus = getBitLabsStatusSummary(baseUrl);
   const partners = db.partners.map((p) => {
     const envStatus = isPartnerEnvConfigured(p);
     const isTr = p.id === 'theoremreach';
+    const isBl = p.id === 'bitlabs';
     let status: 'active' | 'disabled_by_admin' | 'disabled_unconfigured' = 'disabled_unconfigured';
     if (isTr) {
       if (trStatus.configured) {
+        status = 'active';
+      }
+    } else if (isBl) {
+      if (blStatus.configured) {
         status = 'active';
       }
     } else if (envStatus.configured) {
@@ -998,19 +1013,97 @@ app.get('/api/partners', requireUser, (req, res) => {
       name: p.name,
       type: p.type,
       status,
-      configured: isTr ? trStatus.configured : envStatus.configured,
-      callbackSecretConfigured: isTr ? trStatus.callbackSecretConfigured : envStatus.configured,
+      configured: isTr ? trStatus.configured : isBl ? blStatus.configured : envStatus.configured,
+      callbackSecretConfigured: isTr
+        ? trStatus.callbackSecretConfigured
+        : isBl
+          ? blStatus.callbackSecretConfigured
+          : envStatus.configured,
       cashConvertibleAllowed: p.cashConvertibleAllowed,
       supportedCountries: p.supportedCountries,
       requiredEnvVars: p.requiredEnvVars,
-      missingVars: isTr ? trStatus.missingVars : envStatus.missingVars,
-      missingVarsCount: isTr ? trStatus.missingVars.length : envStatus.missingVars.length,
+      missingVars: isTr ? trStatus.missingVars : isBl ? blStatus.missingVars : envStatus.missingVars,
+      missingVarsCount: isTr
+        ? trStatus.missingVars.length
+        : isBl
+          ? blStatus.missingVars.length
+          : envStatus.missingVars.length,
       postbackUrlHint: `${baseUrl}/api/postbacks/${p.id}`,
       notes: p.notes,
       surveys: [], // Never invent fake surveys or earnings
     };
   });
   res.json({ partners });
+});
+
+app.get('/api/partners/bitlabs/status', requireUser, (req, res) => {
+  const db = getDb();
+  const partner = db.partners.find((p) => p.id === 'bitlabs');
+  const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+  const proto = String(req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+  const baseUrl = (process.env.APP_URL || (host ? `${proto}://${host}` : '')).replace(/\/+$/, '');
+  const summary = getBitLabsStatusSummary(baseUrl);
+  res.json({
+    ...summary,
+    enabledByAdmin: Boolean(partner?.enabledByAdmin),
+    cashConvertibleAllowed: Boolean(partner?.cashConvertibleAllowed),
+    persistedStorage: true,
+  });
+});
+
+const handleExpressBitLabsSurveys = async (req: Request, res: Response) => {
+  const apiToken = getBitLabsApiToken();
+  if (!apiToken) {
+    res.status(503).json({
+      configured: false,
+      surveys: [],
+      restrictionReason: null,
+      launchUrl: null,
+      error: 'BITLABS_API_TOKEN is not configured on the server yet.',
+    });
+    return;
+  }
+  const user = getAuthUser(req);
+  const clientIp = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
+  const result = await fetchBitLabsSurveys(apiToken, user.uid, {
+    platform: typeof req.query.platform === 'string' ? req.query.platform : 'WEB',
+    os: typeof req.query.os === 'string' ? req.query.os : undefined,
+    sdk: typeof req.query.sdk === 'string' ? req.query.sdk : 'CUSTOM',
+    clientIp,
+    entryRoutePath: '/api/partners/bitlabs/enter',
+  });
+  res.status(result.status).json(result.data);
+};
+
+app.get('/api/bitlabs/surveys', requireUser, rateLimit('bl_surveys', 40, 5 * 60 * 1000), handleExpressBitLabsSurveys);
+app.get('/api/partners/bitlabs/surveys', requireUser, rateLimit('bl_surveys', 40, 5 * 60 * 1000), handleExpressBitLabsSurveys);
+
+app.get('/api/partners/bitlabs/enter', rateLimit('bl_enter', 40, 5 * 60 * 1000), (req, res) => {
+  const apiToken = getBitLabsApiToken();
+  if (!apiToken) {
+    res.status(503).send('BitLabs API token is not configured on the server.');
+    return;
+  }
+  const uidQuery = typeof req.query.uid === 'string' ? req.query.uid.trim() : '';
+  const expQuery = typeof req.query.exp === 'string' ? req.query.exp.trim() : '';
+  const sigQuery = typeof req.query.sig === 'string' ? req.query.sig.trim() : '';
+
+  let targetUid = '';
+  if (uidQuery && expQuery && sigQuery && verifyBitLabsLaunchToken(uidQuery, expQuery, sigQuery)) {
+    targetUid = uidQuery;
+  } else {
+    const cookieSession = extractSession(req);
+    if (cookieSession && cookieSession.userId) {
+      targetUid = cookieSession.userId;
+    }
+  }
+  if (!targetUid) {
+    res.status(401).send('Invalid or expired BitLabs launch link. Please reopen from EarnKoro Tasks.');
+    return;
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.redirect(302, buildBitLabsWebWallUrl(apiToken, targetUid));
 });
 
 app.get('/api/partners/theoremreach/status', requireUser, (req, res) => {
@@ -1293,6 +1386,127 @@ app.all('/api/postbacks/theoremreach', rateLimit('theoremreach_postback', 120, 6
   });
   persistDb();
   res.status(200).json({ ok: true, creditedPoints, outcome });
+});
+
+// Dedicated Official BitLabs S2S Callback / Postback Receiver (HMAC-SHA1 over exact URL before &hash=)
+app.all('/api/postbacks/bitlabs', rateLimit('bitlabs_postback', 120, 60 * 1000), (req, res) => {
+  const secrets = getBitLabsVerificationSecrets();
+  if (secrets.length === 0) {
+    res.status(503).json({
+      error: 'BITLABS_S2S_KEY / BITLABS_SECRET_KEY is not configured on the server.',
+      requiredEnvVars: ['BITLABS_API_TOKEN', 'BITLABS_SECRET_KEY', 'BITLABS_S2S_KEY'],
+    });
+    return;
+  }
+
+  const host = String(req.get('x-forwarded-host') || req.get('host') || 'localhost').split(',')[0].trim();
+  const proto = String(req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+  const fullUrl = `${proto}://${host}${req.originalUrl}`;
+
+  const verification = verifyBitLabsCallbackHash(fullUrl, secrets);
+  if (!verification.receivedHash) {
+    res.status(400).json({ error: 'Missing hash parameter in BitLabs callback.' });
+    return;
+  }
+  if (!verification.valid) {
+    res.status(401).json({ error: 'Invalid BitLabs callback hash.' });
+    return;
+  }
+
+  const externalTxId = String(req.query?.tx || req.query?.tx_id || req.query?.trans_id || '').trim();
+  const userId = String(req.query?.uid || req.query?.user_id || '').trim();
+  const rawType = String(req.query?.type || 'COMPLETE').trim().toUpperCase();
+  const rawVal = Number(req.query?.val ?? req.query?.value ?? 0);
+
+  if (!externalTxId || !userId) {
+    res.status(400).json({ error: 'Missing required BitLabs callback parameters (uid, tx).' });
+    return;
+  }
+
+  const outcome: 'completed' | 'pending' | 'rejected' | 'disqualified' | 'reversed' =
+    rawType === 'RECONCILIATION' && rawVal < 0
+      ? 'reversed'
+      : rawType === 'SCREENOUT'
+        ? 'disqualified'
+        : rawType === 'PENDING'
+          ? 'pending'
+          : 'completed';
+
+  const db = getDb();
+  const idempotencyKey = `pb_bitlabs_${externalTxId}_${outcome}`;
+  if (
+    db.partnerPostbacks.some(
+      (p) => p.partnerId === 'bitlabs' && p.externalTxId === externalTxId && p.outcome === outcome
+    ) ||
+    db.transactions.some((t) => t.idempotencyKey === idempotencyKey)
+  ) {
+    res.status(200).json({ ok: true, deduplicated: true });
+    return;
+  }
+
+  const user = db.users.find((u) => u.uid === userId);
+  if (!user) {
+    res.status(404).json({ error: 'User not found.' });
+    return;
+  }
+
+  const points = Number.isFinite(rawVal) ? Math.abs(Math.round(rawVal)) : 0;
+  const pointsPerBdt = Math.max(1, (db.settings.conversionPointsPer10Bdt || 100) / 10);
+  const bdtEquivalent = round2(points / pointsPerBdt);
+
+  if (outcome === 'completed' && points > 0) {
+    user.availablePoints += points;
+    touchTodayEarnings(user, bdtEquivalent);
+    user.lastTaskAt = new Date().toISOString();
+    creditAffiliateCommission(db, user, bdtEquivalent, 'partner', externalTxId);
+    db.verifiedRevenueBdtTotal = round2(db.verifiedRevenueBdtTotal + bdtEquivalent);
+    appendTransaction(db, {
+      userId: user.uid,
+      type: 'partner_credit',
+      pointsDelta: points,
+      bdtDelta: 0,
+      status: 'completed',
+      referenceId: externalTxId,
+      idempotencyKey,
+      note: 'BitLabs verified survey completion',
+    });
+    appendNotification(
+      db,
+      user.uid,
+      'BitLabs Survey Reward',
+      `+${points} points added for your verified BitLabs survey.`,
+      'success'
+    );
+  } else if (outcome === 'reversed' && points > 0) {
+    const deduct = Math.min(user.availablePoints, points);
+    user.availablePoints = Math.max(0, user.availablePoints - deduct);
+    appendTransaction(db, {
+      userId: user.uid,
+      type: 'partner_reversal',
+      pointsDelta: -deduct,
+      bdtDelta: 0,
+      status: 'reversed',
+      referenceId: externalTxId,
+      idempotencyKey,
+      note: 'BitLabs survey reconciliation reversal',
+    });
+  }
+
+  db.partnerPostbacks.unshift({
+    id: generateId('PB'),
+    partnerId: 'bitlabs',
+    externalTxId,
+    userId: user.uid,
+    outcome,
+    grossRevenueBdt: bdtEquivalent,
+    userPoints: points,
+    agentCommissionBdt: 0,
+    platformShareBdt: 0,
+    rawSummary: `type=${rawType}, points=${points}`,
+    createdAt: new Date().toISOString(),
+  });
+  persistDb();
+  res.status(200).json({ ok: true, creditedPoints: outcome === 'completed' ? points : 0, outcome });
 });
 
 // Server-to-Server Partner Postback Receiver
