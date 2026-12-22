@@ -33,6 +33,7 @@ import { CallModal } from './components/CallModal';
 import { LiveStreamModal } from './components/LiveStreamModal';
 import { UserProfileModal } from './components/UserProfileModal';
 import { AffiliateApp } from './components/affiliate/AffiliateApp';
+import { PublicPortal, type PublicRoute } from './components/PublicPortal';
 import {
   api,
   getUserToken,
@@ -152,10 +153,25 @@ function getInitialPageFromPath(): AppPage {
   return 'home';
 }
 
+function getInitialPublicRouteFromPath(): PublicRoute | '/login' {
+  if (typeof window === 'undefined') return '/';
+  const p = window.location.pathname.replace(/\/+$/, '');
+  if (p === '/how-it-works') return '/how-it-works';
+  if (p === '/surveys') return '/surveys';
+  if (p === '/terms') return '/terms';
+  if (p === '/privacy') return '/privacy';
+  if (p === '/login') return '/login';
+  return '/';
+}
+
 export default function App() {
   const [isAffiliateRoute, setIsAffiliateRoute] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '').startsWith('/affiliate')
   );
+  const [publicRoute, setPublicRoute] = useState<PublicRoute | '/login'>(() =>
+    getInitialPublicRouteFromPath()
+  );
+  const [activeTaskCount, setActiveTaskCount] = useState<number>(0);
   const [lang, setLang] = useState<Lang>(() => loadSavedLang());
   const [page, setPage] = useState<AppPage>(() => getInitialPageFromPath());
   const [taskRouteOpts, setTaskRouteOpts] = useState<{
@@ -240,9 +256,21 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
+  const navigatePublic = useCallback((path: PublicRoute | '/login') => {
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setPublicRoute(path);
+    if (path === '/terms') setPage('terms');
+    else if (path === '/privacy') setPage('privacy');
+    else setPage('home');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
   useEffect(() => {
     const onPopState = () => {
       setIsAffiliateRoute(window.location.pathname.replace(/\/+$/, '').startsWith('/affiliate'));
+      setPublicRoute(getInitialPublicRouteFromPath());
       setPage(getInitialPageFromPath());
     };
     window.addEventListener('popstate', onPopState);
@@ -403,6 +431,7 @@ export default function App() {
         setSettings(boot.settings);
         setWithdrawalWindow(boot.withdrawalWindow);
         setAvailableCategories(boot.availableCategories);
+        setActiveTaskCount(boot.activeTaskCount || 0);
       } catch {
         // non-fatal
       }
@@ -458,6 +487,7 @@ export default function App() {
   };
 
   const handleHeaderLogoClick = () => {
+    setPublicRoute('/');
     handleNavigate('home');
     headerTapCountRef.current += 1;
     if (headerTapTimerRef.current) window.clearTimeout(headerTapTimerRef.current);
@@ -479,6 +509,7 @@ export default function App() {
     }
     setUserToken(null);
     setUser(null);
+    setPublicRoute('/');
     setPage('home');
     showToast(lang === 'bn' ? 'লগআউট সম্পন্ন' : 'Signed out');
   };
@@ -536,68 +567,15 @@ export default function App() {
     );
   }
 
-  const isPublicLegalRoute = page === 'terms' || page === 'privacy';
-
-  if (!user && isPublicLegalRoute) {
+  if (!user && publicRoute !== '/login') {
     return (
       <ErrorBoundary>
-        <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
-          <header className="sticky top-0 z-30 h-14 md:h-16 bg-white/95 backdrop-blur-md border-b border-[#E2E8F0]">
-            <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-8">
-              <button
-                type="button"
-                onClick={handleHeaderLogoClick}
-                className="whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-lg select-none"
-              >
-                <EarnKoroLogo size={32} />
-              </button>
-
-              <nav className="hidden sm:flex items-center gap-6 text-sm font-semibold text-[#475569]">
-                <a
-                  href="/terms"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigatePath('/terms');
-                  }}
-                  className={`whitespace-nowrap transition-colors ${page === 'terms' ? 'text-[#1D4ED8]' : 'hover:text-[#0F172A]'}`}
-                >
-                  Terms
-                </a>
-                <a
-                  href="/privacy"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigatePath('/privacy');
-                  }}
-                  className={`whitespace-nowrap transition-colors ${page === 'privacy' ? 'text-[#1D4ED8]' : 'hover:text-[#0F172A]'}`}
-                >
-                  Privacy
-                </a>
-              </nav>
-
-              <button
-                type="button"
-                onClick={() => navigatePath('/')}
-                className="px-4 h-10 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
-              >
-                Sign in
-              </button>
-            </div>
-          </header>
-
-          <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-12">
-            {page === 'terms' ? (
-              <TermsPage onBack={() => navigatePath('/')} onNavigatePath={navigatePath} />
-            ) : (
-              <PrivacyPage onBack={() => navigatePath('/')} onNavigatePath={navigatePath} />
-            )}
-          </main>
-
-          <LegalFooter
-            onNavigatePath={navigatePath}
-            summaryText="100 Coins = 1 Taka · bKash / Nagad / Rocket"
-          />
-        </div>
+        <PublicPortal
+          route={publicRoute}
+          onNavigate={navigatePublic}
+          onLogoTap={handleHeaderLogoClick}
+          activeTaskCount={activeTaskCount}
+        />
       </ErrorBoundary>
     );
   }
@@ -612,7 +590,7 @@ export default function App() {
             void loadDashboard();
           }}
           onSecretAdminTrigger={() => setShowAdminLogin(true)}
-          onNavigatePath={navigatePath}
+          onNavigatePath={(path) => navigatePublic(path)}
         />
       </ErrorBoundary>
     );

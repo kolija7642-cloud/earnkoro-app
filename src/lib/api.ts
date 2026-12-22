@@ -1,8 +1,12 @@
-// Client API layer using in-memory Bearer token + HttpOnly session cookie
+// Client API layer using in-memory Bearer token + HttpOnly session cookie.
+// Automatically falls back to localStorage (vercelLocalApi.ts) when deployed
+// to static hosting (such as Vercel) where /api/* server routes return 404.
+import { handleLocalApiRequest } from './vercelLocalApi';
 
 let userBearerToken: string | null = null;
 let adminBearerToken: string | null = null;
 let affiliateBearerToken: string | null = null;
+let useLocalBackend = false;
 
 export function setUserToken(token: string | null) {
   userBearerToken = token;
@@ -30,11 +34,35 @@ export class ApiError extends Error {
   }
 }
 
+async function runLocalFallback<T>(path: string, options: RequestInit): Promise<T> {
+  let bodyObj: Record<string, unknown> = {};
+  if (typeof options.body === 'string' && options.body.trim()) {
+    try {
+      bodyObj = JSON.parse(options.body) as Record<string, unknown>;
+    } catch {
+      bodyObj = {};
+    }
+  }
+  const result = await handleLocalApiRequest(path, options.method || 'GET', bodyObj);
+  if (result.status >= 400) {
+    throw new ApiError(
+      typeof result.data.error === 'string' ? result.data.error : `Request failed (${result.status})`,
+      result.status,
+      result.data
+    );
+  }
+  return result.data as T;
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
   mode: 'user' | 'admin' | 'affiliate' | 'public' = 'user'
 ): Promise<T> {
+  if (useLocalBackend) {
+    return runLocalFallback<T>(path, options);
+  }
+
   const headers: Record<string, string> = {
     'X-Requested-With': 'EarnKoro',
     ...(options.headers as Record<string, string> | undefined),
@@ -54,13 +82,49 @@ async function request<T>(
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(path, {
-    ...options,
-    headers,
-    credentials: 'include',
-  });
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      ...options,
+      headers,
+      credentials: 'include',
+    });
+  } catch {
+    useLocalBackend = true;
+    return runLocalFallback<T>(path, options);
+  }
 
   const text = await res.text();
+  const contentType = res.headers.get('content-type') || '';
+  const looksLikeHtml = !contentType.includes('application/json') && /^\s*<!doctype|^\s*<html/i.test(text);
+
+  // If deployed as a static site (e.g. Vercel without Express backend), switch seamlessly to localStorage
+  if (res.status === 404 || res.status === 405 || looksLikeHtml) {
+    const coreAlwaysPresent =
+      path.startsWith('/api/public/bootstrap') ||
+      path.startsWith('/api/auth/login') ||
+      path.startsWith('/api/auth/register') ||
+      path.startsWith('/api/auth/me') ||
+      path.startsWith('/api/admin/status') ||
+      path.startsWith('/api/admin/login') ||
+      path.startsWith('/api/affiliate/login');
+    let isRealApiJsonError = false;
+    if (!coreAlwaysPresent && !looksLikeHtml && contentType.includes('application/json')) {
+      try {
+        const parsed = JSON.parse(text) as Record<string, unknown>;
+        if (typeof parsed.error === 'string' && parsed.error.length > 0) {
+          isRealApiJsonError = true;
+        }
+      } catch {
+        isRealApiJsonError = false;
+      }
+    }
+    if (!isRealApiJsonError) {
+      useLocalBackend = true;
+      return runLocalFallback<T>(path, options);
+    }
+  }
+
   let json: Record<string, unknown> = {};
   try {
     json = text ? (JSON.parse(text) as Record<string, unknown>) : {};
